@@ -1,0 +1,33 @@
+# Invisible Engine
+
+[English](README.en.md) · [Diseño y laboratorio](docs/laboratorio.md) · [Contribuir](CONTRIBUTING.md)
+
+Motor web experimental para visitar espacios con fotografías o renders. Cada posición conserva un rumbo. El grafo decide qué pasos están permitidos y el visor confirma el movimiento cuando termina la transición.
+
+## Probar en local
+
+Con Node.js 24 desde la raíz, ejecuta `node servir-visor.mjs`. El servidor escucha en el puerto 8174 en todas las interfaces para probar desde la red local.
+
+- [Sala original](http://localhost:8174/) con cinco posiciones y una cartela interactiva.
+- [Galería verde](http://localhost:8174/index.html?escenario=escenarios/galeria/escenario.json) con tres posiciones y dos tramos de distinta longitud.
+- [Studio](http://localhost:8174/studio/index.html) para crear o abrir un proyecto y probar el recorrido. También funciona abriendo el HTML directamente.
+
+Usa ↑ y ↓ para caminar, ← y → para girar y Q/E para los laterales. El visor admite gestos táctiles. Prueba ↑ → ↑ ↑. El último avance debe conservar el marcador y el rumbo.
+
+## Preparar una visita
+
+En Studio abre el banco de imágenes, selecciona fotos horizontales y asigna cada miniatura a la posición y orientación activas. Guarda el borrador JSON con las imágenes incluidas. El formato editable invisible-studio/0.1 admite vistas pendientes. Recorrer avisa si falta una toma.
+
+El visor consume manifiestos v1 con cuatro vistas por posición. Usa [la galería](visor/escenarios/galeria/escenario.json) como ejemplo. Los ejes son este y norte en metros. Las claves 0, 90, 180 y 270 representan norte, este, sur y oeste. Cada salida requiere un destino explícito. Revisa las oclusiones y todo el trayecto entre cámaras antes de publicar. Las rutas de recursos son relativas al manifiesto.
+
+## Desarrollo
+
+El motor en [TypeScript](visor/motor.ts) valida el grafo, resuelve acciones y selecciona vistas. El [visor](visor/visor.ts) gestiona controles, precarga, animación y minimapa. Ejecuta `node visor/compilar.mjs` para regenerar JavaScript y `node --test` para verificar los ejemplos.
+
+## Próximos hitos
+
+1. Exportar proyectos completos de Studio a manifiesto v1 y validar los recursos.
+2. Probar recuperación de cargas fallidas y consumo de memoria en móvil.
+3. Documentar la integración externa y publicar una primera versión con SemVer.
+
+Proyecto en preparación. Licencia pendiente de aprobación. Autoría de Jesús Briceño.

@@ -1,0 +1,11 @@
+# Invisible Engine
+
+[Español](README.md)
+
+Experimental browser engine for walking through linked still images. A directed graph controls movement. The viewer updates position and heading after each successful transition.
+
+Run `node servir-visor.mjs` with Node.js 24 from the repository root. The server binds to all network interfaces. Open [the room](http://localhost:8174/), [the gallery](http://localhost:8174/index.html?escenario=escenarios/galeria/escenario.json) or [Studio](http://localhost:8174/studio/index.html). Use arrows to walk and turn, Q/E to sidestep.
+
+Studio saves editable drafts with embedded images. The viewer requires a separate [v1 manifest](visor/escenarios/galeria/escenario.json) with four cardinal views per node. Studio export is planned. Rebuild with `node visor/compilar.mjs` and run `node --test`.
+
+Pre-release. License pending approval. Author: Jesús Briceño.
