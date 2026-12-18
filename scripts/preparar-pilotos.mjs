@@ -17,7 +17,7 @@ function imagen(grupo, nombre) {
 }
 function guardar(nombre,title,d,nodes) {
   const links = nodes.slice(1).map((n,i)=>[nodes[i].id,n.id]);
-  const proyecto = {format:"invisible-studio/0.1",title,start:{id:1,d},nodes,links};
+  const proyecto = {format:"invisible-studio/0.1",title,vistasParciales:true,start:{id:1,d},nodes,links};
   writeFileSync(".local/"+nombre+".json",JSON.stringify(proyecto));
 }
 const calle = ["v01","pu01","pu02","pu03","pu04","db09"];

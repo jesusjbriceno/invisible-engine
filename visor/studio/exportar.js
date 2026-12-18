@@ -1,5 +1,6 @@
 function revisarEscenario(proyecto) {
   const errores = [];
+  const parcial = proyecto.vistasParciales === true;
   const nodos = {};
   const ids = new Map();
   for (const posicion of proyecto.nodes) {
@@ -9,7 +10,12 @@ function revisarEscenario(proyecto) {
     const vistas = {};
     for (let d = 0; d < 4; d++) {
       if (images[d]) vistas[d * 90] = images[d];
-      else errores.push({id, d, motivo: "Falta " + ["norte","este","sur","oeste"][d]});
+      else if (!parcial) errores.push({id, d, motivo: "Falta " + ["norte","este","sur","oeste"][d]});
+    }
+    if (parcial && !Object.keys(vistas).length) {
+      errores.push({id, d:0, motivo:"Añade al menos una vista"});
+    } else if (parcial && id === proyecto.start.id && !images[proyecto.start.d]) {
+      errores.push({id, d:proyecto.start.d, motivo:"Falta la vista inicial"});
     }
     nodos[clave] = {nombre: name.trim() || clave, xy: [x,y], vistas, salidas: {}};
   }
@@ -22,6 +28,10 @@ function revisarEscenario(proyecto) {
     if (Math.abs(dx) + Math.abs(dy) !== 1) throw Error("Enlace fuera de la cuadrícula");
     const rumbo = dx ? (dx > 0 ? 90 : 270) : (dy > 0 ? 0 : 180);
     if (desde.salidas[rumbo]) throw Error("Enlace duplicado");
+    if (parcial && !Object.keys(desde.vistas).some(r => hasta.vistas[r])) {
+      const comun = Number(Object.keys(desde.vistas)[0] ?? 0) / 90;
+      errores.push({id:b, d:comun, motivo:"Falta una orientación común con " + desde.nombre});
+    }
     desde.salidas[rumbo] = ids.get(b);
     hasta.salidas[(rumbo + 180) % 360] = ids.get(a);
   }
@@ -34,5 +44,5 @@ function revisarEscenario(proyecto) {
     if (!alcanzables.has(clave)) errores.push({id, d:0, motivo:"Sin camino desde el inicio"});
   }
   if (errores.length) return {errores};
-  return {errores, escenario: {version:1, titulo:proyecto.title.trim() || "Visita", inicio, nodos}};
+  return {errores, escenario: {version:1, ...(parcial ? {vistasParciales:true} : {}), titulo:proyecto.title.trim() || "Visita", inicio, nodos}};
 }
