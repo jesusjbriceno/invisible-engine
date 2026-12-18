@@ -1,0 +1,139 @@
+{
+  "version": 1,
+  "titulo": "Recorrido por la sala",
+  "inicio": {
+    "nodo": "entrada",
+    "rumbo": 0
+  },
+  "nodos": {
+    "entrada": {
+      "nombre": "Entrada",
+      "xy": [
+        0,
+        0
+      ],
+      "salidas": {
+        "0": "centro"
+      },
+      "vistas": {
+        "0": "vistas/entrada-0.svg",
+        "90": "vistas/entrada-90.svg",
+        "180": "vistas/entrada-180.svg",
+        "270": "vistas/entrada-270.svg"
+      },
+      "intermedias": {
+        "45": "vistas/entrada-45.svg",
+        "135": "vistas/entrada-135.svg",
+        "225": "vistas/entrada-225.svg",
+        "315": "vistas/entrada-315.svg"
+      }
+    },
+    "centro": {
+      "nombre": "Centro",
+      "xy": [
+        0,
+        1
+      ],
+      "salidas": {
+        "0": "cuadro",
+        "90": "este",
+        "180": "entrada",
+        "270": "oeste"
+      },
+      "vistas": {
+        "0": "vistas/centro-0.svg",
+        "90": "vistas/centro-90.svg",
+        "180": "vistas/centro-180.svg",
+        "270": "vistas/centro-270.svg"
+      },
+      "intermedias": {
+        "45": "vistas/centro-45.svg",
+        "135": "vistas/centro-135.svg",
+        "225": "vistas/centro-225.svg",
+        "315": "vistas/centro-315.svg"
+      }
+    },
+    "este": {
+      "nombre": "Ala este",
+      "xy": [
+        1,
+        1
+      ],
+      "salidas": {
+        "270": "centro"
+      },
+      "vistas": {
+        "0": "vistas/este-0.svg",
+        "90": "vistas/este-90.svg",
+        "180": "vistas/este-180.svg",
+        "270": "vistas/este-270.svg"
+      },
+      "intermedias": {
+        "45": "vistas/este-45.svg",
+        "135": "vistas/este-135.svg",
+        "225": "vistas/este-225.svg",
+        "315": "vistas/este-315.svg"
+      }
+    },
+    "cuadro": {
+      "nombre": "Cuadro",
+      "xy": [
+        0,
+        2
+      ],
+      "salidas": {
+        "180": "centro"
+      },
+      "vistas": {
+        "0": "vistas/cuadro-0.svg",
+        "90": "vistas/cuadro-90.svg",
+        "180": "vistas/cuadro-180.svg",
+        "270": "vistas/cuadro-270.svg"
+      },
+      "intermedias": {
+        "45": "vistas/cuadro-45.svg",
+        "135": "vistas/cuadro-135.svg",
+        "225": "vistas/cuadro-225.svg",
+        "315": "vistas/cuadro-315.svg"
+      }
+    },
+    "oeste": {
+      "nombre": "Ala oeste",
+      "xy": [
+        -1,
+        1
+      ],
+      "salidas": {
+        "90": "centro"
+      },
+      "vistas": {
+        "0": "vistas/oeste-0.svg",
+        "90": "vistas/oeste-90.svg",
+        "180": "vistas/oeste-180.svg",
+        "270": "vistas/oeste-270.svg"
+      },
+      "intermedias": {
+        "45": "vistas/oeste-45.svg",
+        "135": "vistas/oeste-135.svg",
+        "225": "vistas/oeste-225.svg",
+        "315": "vistas/oeste-315.svg"
+      }
+    }
+  },
+  "cartelas": [
+    {
+      "vista": {
+        "nodo": "cuadro",
+        "rumbo": 0
+      },
+      "rect": [
+        0.3717,
+        0.304,
+        0.2566,
+        0.315
+      ],
+      "titulo": "Estudio en rojo",
+      "texto": "Dos planos de color se superponen sobre un fondo rojo. La pieza marca la pared norte de la sala."
+    }
+  ]
+}

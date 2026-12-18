@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "titulo": "Galería verde",
+  "inicio": {
+    "nodo": "umbral",
+    "rumbo": 0
+  },
+  "nodos": {
+    "umbral": {
+      "nombre": "Umbral",
+      "xy": [
+        -1,
+        0
+      ],
+      "salidas": {
+        "0": "esquina"
+      },
+      "vistas": {
+        "0": "vistas/umbral-0.svg",
+        "90": "vistas/umbral-90.svg",
+        "180": "vistas/umbral-180.svg",
+        "270": "vistas/umbral-270.svg"
+      }
+    },
+    "esquina": {
+      "nombre": "Esquina",
+      "xy": [
+        -1,
+        1.5
+      ],
+      "salidas": {
+        "90": "ventanal",
+        "180": "umbral"
+      },
+      "vistas": {
+        "0": "vistas/esquina-0.svg",
+        "90": "vistas/esquina-90.svg",
+        "180": "vistas/esquina-180.svg",
+        "270": "vistas/esquina-270.svg"
+      }
+    },
+    "ventanal": {
+      "nombre": "Mirador",
+      "xy": [
+        1,
+        1.5
+      ],
+      "salidas": {
+        "270": "esquina"
+      },
+      "vistas": {
+        "0": "vistas/ventanal-0.svg",
+        "90": "vistas/ventanal-90.svg",
+        "180": "vistas/ventanal-180.svg",
+        "270": "vistas/ventanal-270.svg"
+      }
+    }
+  }
+}
