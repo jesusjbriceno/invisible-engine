@@ -1,4 +1,4 @@
-import { preparar, resolver, seleccionar } from "./motor.js";
+import { imagenDe, preparar, resolver, seleccionar } from "./motor.js";
 import type { Accion, Escenario, Pose } from "./motor.js";
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -69,6 +69,9 @@ async function iniciar(escenario: Escenario) {
   });
   function refresh() {
     const nodo = escenario.nodos[pose.nodo];
+    const medir = $("run") as HTMLButtonElement;
+    medir.disabled = busy || testing || Object.keys(nodo.vistas).length !== 4;
+    medir.title = Object.keys(nodo.vistas).length === 4 ? "" : "La prueba necesita cuatro vistas";
     const rumbo = headings[pose.rumbo/90];
     const etiqueta = nodo.nombre+" · "+rumbo;
     $("estado").textContent = etiqueta;
@@ -155,7 +158,7 @@ async function iniciar(escenario: Escenario) {
     } catch {
       fallo = true;
       for (const imagen of [base,overlay]) for (const anim of imagen.getAnimations()) anim.cancel();
-      base.src = escenario.nodos[pose.nodo].vistas[pose.rumbo];
+      base.src = imagenDe(escenario, pose);
       overlay.hidden = true;
     } finally {
       busy = false;
@@ -214,7 +217,7 @@ async function iniciar(escenario: Escenario) {
   refresh();
 
   mode.onchange = preload;
-  const initialSrc = escenario.nodos[pose.nodo].vistas[pose.rumbo];
+  const initialSrc = imagenDe(escenario, pose);
   base.src = initialSrc;
   await base.decode();
   busy = false;
@@ -316,7 +319,7 @@ if (new URLSearchParams(location.search).has("abrir")) {
     try {
       const escenario = preparar(JSON.parse(await fichero.text()), location.href);
       const inicial = new Image();
-      inicial.src = escenario.nodos[escenario.inicio.nodo].vistas[escenario.inicio.rumbo];
+      inicial.src = imagenDe(escenario, escenario.inicio);
       await inicial.decode();
       $("selector").hidden = true;
       await iniciar(escenario);

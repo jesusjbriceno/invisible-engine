@@ -28,6 +28,8 @@ summary{cursor:pointer;color:#a2eccb;font-weight:600}
   <output id="galleryCount"></output>
   <div id="gallery" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;max-height:300px;overflow:auto;margin-top:12px"></div>
 </details>
+<label class="edit"><input type="checkbox" id="parciales"> Permitir vistas parciales</label>
+<small class="edit">Con esta opción, cada giro busca la siguiente foto disponible. Para desplazarte, necesitas la misma orientación en ambos extremos.</small>
 <details class="edit" id="diagnostico"><summary id="balance"></summary><div id="pendientes" class="row" style="max-height:180px;overflow:auto"></div></details><div class="layout"><section><div id="stage"><div id="empty"><h2 id="prompt"></h2><button class="primary edit" id="upload">＋ Añadir imagen</button><p class="edit">Usa una foto horizontal. Arrástrala aquí o selecciónala en tu dispositivo.</p></div><img id="photo" hidden alt=""><div id="directions" class="edit"></div></div>
 <footer class="spread"><strong id="where"></strong><button class="edit" id="replace">Cambiar imagen</button></footer>
 <div id="walk" class="row" hidden></div><output id="status" role="status"></output>
@@ -126,10 +128,11 @@ function render(message=''){
  for(const [key,text] of [['ArrowLeft','↶ Girar'],['ArrowUp','↑ Avanzar'],['ArrowDown','↓ Volver'],['ArrowRight','Girar ↷'],['q','Q · Lateral izq.'],['e','E · Lateral dcha.']])button('walk',text,()=>move(key))
  return
  }
+ $('parciales').checked=project.vistasParciales===true
  actualizarRevision()
  mapView()
  const missing=labels.filter((_,i)=>!current.images[i])
- $('coverage').textContent=missing.length?'Pendientes · '+missing.join(', '):'4 vistas cargadas · Comprueba el solape entre ellas.'
+ $('coverage').textContent=missing.length?(project.vistasParciales?'Sin foto · ':'Pendientes · ')+missing.join(', '):'4 vistas cargadas · Comprueba el solape entre ellas.'
  labels.forEach((label,i)=>{
  const next=adjacent(i)
  const edge=button('directions',letters[i]+(next?(connected(next)?' → '+next.id:' ⋯'):' ＋'),()=>choose(i))
@@ -207,7 +210,15 @@ function move(key){
  const offset={ArrowUp:0,ArrowDown:2,q:3,e:1}[key]
  const turning=key==='ArrowLeft'||key==='ArrowRight'
  if(!turning&&offset===undefined)return
- const heading=turning?(d+(key==='ArrowLeft'?3:1))%4:d
+ let heading=d
+ if(turning){
+  const deltaGiro=key==='ArrowLeft'?3:1
+  heading=(d+deltaGiro)%4
+  if(project.vistasParciales){
+   while(heading!==d && !node().images[heading])heading=(heading+deltaGiro)%4
+   if(heading===d)return render('Esta posición tiene una sola vista.')
+  }
+ }
  const target=turning?node():adjacent((d+offset)%4)
  if(!turning&&!connected(target))return render('Camino cerrado.')
  if(!target.images[heading])return render('Falta la vista '+labels[heading]+' de '+target.name+'.')
@@ -245,7 +256,13 @@ $('save').onclick=()=>{
  dirty=false;$('status').textContent='Descarga solicitada · JSON con imágenes incluidas.'
  }catch{render('El proyecto excede la memoria disponible. Reduce el tamaño de las imágenes.')}
 }
+$('parciales').onchange=()=>{
+ checkpoint()
+ project.vistasParciales=$('parciales').checked
+ render()
+}
 function valid(p){
+ if(p.vistasParciales!==undefined && typeof p.vistasParciales!=='boolean')return false
  if(p.format!=='invisible-studio/0.1'||typeof p.title!=='string'||!Array.isArray(p.nodes)||!Array.isArray(p.links)||!p.nodes.length)return false
  const ids=new Map(),cells=new Set()
  for(const n of p.nodes){
@@ -268,7 +285,7 @@ function actualizarRevision(){
   const revision = revisarEscenario(project)
   $('balance').textContent = revision.errores.length
     ? 'Pendientes para exportar · '+revision.errores.length
-    : 'Cobertura completa · Comprueba el solape y los caminos'
+    : 'Listo para exportar · Comprueba el solape y los caminos'
   for(const error of revision.errores){
    button('pendientes',node(error.id).name+' · '+error.motivo,()=>{
     id=error.id

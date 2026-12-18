@@ -20,7 +20,11 @@ En Studio abre el banco de imágenes, selecciona fotos horizontales y asigna cad
 
 Pulsa **Exportar escenario** para descargar `escenario.json` con las imágenes incluidas. El panel de pendientes lleva a cada orientación sin foto y a las posiciones sin conexión. Studio comprueba la decodificación y el formato horizontal. Cada casilla equivale a un metro y cada camino genera dos salidas. Abre el JSON en el [visor local](http://localhost:8174/?abrir). Para publicarlo, sirve el archivo junto al visor y utiliza `?escenario=escenario.json`.
 
-El visor consume manifiestos v1 con cuatro vistas por posición. Usa [la galería](visor/escenarios/galeria/escenario.json) como ejemplo. Los ejes son este y norte en metros. Las claves 0, 90, 180 y 270 representan norte, este, sur y oeste. Cada salida requiere un destino explícito. Revisa las oclusiones y todo el trayecto entre cámaras antes de publicar. Las rutas de recursos son relativas al manifiesto.
+El visor consume manifiestos v1 con cuatro vistas por posición de forma predeterminada.
+
+Activa **Permitir vistas parciales** en Studio para exportar con `vistasParciales: true`. Cada posición necesita una imagen como mínimo y la vista de inicio debe existir. Dos posiciones conectadas necesitan al menos una orientación común. Avanzar, retroceder o dar un paso lateral conserva el rumbo y exige esa foto en destino. Cada giro busca la siguiente vista disponible en el sentido elegido. Con este y oeste se da media vuelta. Con una sola vista el giro queda bloqueado. La prueba de veinte vueltas requiere las cuatro vistas.
+
+ Usa [la galería](visor/escenarios/galeria/escenario.json) como ejemplo. Los ejes son este y norte en metros. Las claves 0, 90, 180 y 270 representan norte, este, sur y oeste. Cada salida requiere un destino explícito. Revisa las oclusiones y todo el trayecto entre cámaras antes de publicar. Las rutas de recursos son relativas al manifiesto.
 
 ## Desarrollo
 
