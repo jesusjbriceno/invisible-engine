@@ -16,11 +16,7 @@ const card = $("cartela")                     ;
 const pause = (ms        ) => new Promise(resolve => setTimeout(resolve, ms));
                                                                    
 
-async function iniciar() {
-  const ruta = new URLSearchParams(location.search).get("escenario") ?? "escenarios/sala/escenario.json";
-  const response = await fetch(ruta);
-  if (!response.ok) throw new Error("Manifiesto HTTP " + response.status);
-  const escenario            = preparar(await response.json(), response.url);
+async function iniciar(escenario           ) {
   document.title = escenario.titulo + " · Invisible Engine";
   document.querySelector("h1") .textContent = escenario.titulo;
   let pose = escenario.inicio;
@@ -299,4 +295,35 @@ async function iniciar() {
   };
 }
 
-iniciar().catch(error => { $("estado").textContent = "Error al cargar el escenario: " + error.message; });
+async function cargar() {
+  const ruta = new URLSearchParams(location.search).get("escenario") ?? "escenarios/sala/escenario.json";
+  const response = await fetch(ruta);
+  if (!response.ok) throw new Error("Manifiesto HTTP " + response.status);
+  await iniciar(preparar(await response.json(), response.url));
+}
+
+function mostrarError(error       ) {
+  $("estado").textContent = "Error al cargar el escenario: " + error.message;
+}
+
+if (new URLSearchParams(location.search).has("abrir")) {
+  const archivo = $("archivo")                    ;
+  $("selector").hidden = false;
+  $("estado").textContent = "Selecciona el escenario exportado desde Studio.";
+  archivo.onchange = async () => {
+    const fichero = archivo.files?.[0];
+    if (!fichero) return;
+    try {
+      const escenario = preparar(JSON.parse(await fichero.text()), location.href);
+      const inicial = new Image();
+      inicial.src = escenario.nodos[escenario.inicio.nodo].vistas[escenario.inicio.rumbo];
+      await inicial.decode();
+      $("selector").hidden = true;
+      await iniciar(escenario);
+    } catch (error) {
+      mostrarError(error         );
+    }
+  };
+} else {
+  cargar().catch(mostrarError);
+}

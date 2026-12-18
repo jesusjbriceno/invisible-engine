@@ -18,17 +18,17 @@ summary{cursor:pointer;color:#a2eccb;font-weight:600}
 #empty{padding:42px 19%}
 #empty p{font-size:14px}
 </style>
-<header class="spread"><strong><b>◈</b> Invisible Engine <b>Studio</b></strong><div class="row edit"><button id="reset">Nuevo</button><button id="open">Abrir</button><button id="save">Guardar proyecto</button></div><button id="preview" class="primary">▶ Recorrer</button></header>
+<header class="spread"><strong><b>◈</b> Invisible Engine <b>Studio</b></strong><div class="row edit"><button id="reset">Nuevo</button><button id="open">Abrir</button><button id="save">Guardar proyecto</button><button id="exportar">Exportar escenario</button></div><button id="preview" class="primary">▶ Recorrer</button></header>
 <main><div class="row spread"><input class="edit" aria-label="Título del mapa" id="title" maxlength="80"><output id="summary"></output></div>
 <details class="edit">
   <summary>Banco de imágenes</summary>
   <p>Selecciona varias imágenes. Pulsa una miniatura para asignarla a la vista activa. Solo se guardan las imágenes asignadas.</p>
   <input id="library" type="file" multiple accept="image/jpeg,image/png,image/webp,image/avif">
   <input id="search" type="search" placeholder="Filtrar por nombre" aria-label="Filtrar por nombre">
-  <output id="count"></output>
+  <output id="galleryCount"></output>
   <div id="gallery" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;max-height:300px;overflow:auto;margin-top:12px"></div>
 </details>
-<div class="layout"><section><div id="stage"><div id="empty"><h2 id="prompt"></h2><button class="primary edit" id="upload">＋ Añadir imagen</button><p class="edit">Usa una foto horizontal. Arrástrala aquí o selecciónala en tu dispositivo.</p></div><img id="photo" hidden alt=""><div id="directions" class="edit"></div></div>
+<details class="edit" id="diagnostico"><summary id="balance"></summary><div id="pendientes" class="row" style="max-height:180px;overflow:auto"></div></details><div class="layout"><section><div id="stage"><div id="empty"><h2 id="prompt"></h2><button class="primary edit" id="upload">＋ Añadir imagen</button><p class="edit">Usa una foto horizontal. Arrástrala aquí o selecciónala en tu dispositivo.</p></div><img id="photo" hidden alt=""><div id="directions" class="edit"></div></div>
 <footer class="spread"><strong id="where"></strong><button class="edit" id="replace">Cambiar imagen</button></footer>
 <div id="walk" class="row" hidden></div><output id="status" role="status"></output>
 <details class="edit" id="guide"><summary>Guía de captura · Cómo evitar ángulos muertos</summary>
@@ -48,6 +48,7 @@ summary{cursor:pointer;color:#a2eccb;font-weight:600}
 <p>Compara los dos bordes verdes. Busca el mismo objeto en ambas fotos. Si falta en una, revisa la esquina desde el punto de captura.</p>
 <div id="pair"></div><div class="row spread"><button id="prevPair">← Anterior</button><output id="count"></output><button id="nextPair">Siguiente →</button></div></dialog>
 <dialog id="link"><h2 id="destination"></h2><p id="detail"></p><button id="go" class="primary"></button><button id="edge"></button><button id="cancel">Cancelar</button></dialog></main>
+<script src="exportar.js"></script>
 <script>
 const $=id=>document.getElementById(id)
 const labels=['Norte','Este','Sur','Oeste'], letters=['N','E','S','O'], delta=[[0,1],[1,0],[0,-1],[-1,0]]
@@ -125,6 +126,7 @@ function render(message=''){
  for(const [key,text] of [['ArrowLeft','↶ Girar'],['ArrowUp','↑ Avanzar'],['ArrowDown','↓ Volver'],['ArrowRight','Girar ↷'],['q','Q · Lateral izq.'],['e','E · Lateral dcha.']])button('walk',text,()=>move(key))
  return
  }
+ actualizarRevision()
  mapView()
  const missing=labels.filter((_,i)=>!current.images[i])
  $('coverage').textContent=missing.length?'Pendientes · '+missing.join(', '):'4 vistas cargadas · Comprueba el solape entre ellas.'
@@ -258,6 +260,63 @@ function valid(p){
  return a&&b&&Math.abs(a.x-b.x)+Math.abs(a.y-b.y)===1
  })
 }
+
+function actualizarRevision(){
+ const panel = $('pendientes')
+ panel.replaceChildren()
+ try {
+  const revision = revisarEscenario(project)
+  $('balance').textContent = revision.errores.length
+    ? 'Pendientes para exportar · '+revision.errores.length
+    : 'Cobertura completa · Comprueba el solape y los caminos'
+  for(const error of revision.errores){
+   button('pendientes',node(error.id).name+' · '+error.motivo,()=>{
+    id=error.id
+    d=error.d
+    render(error.motivo)
+   })
+  }
+  return revision.escenario
+ }catch(error){
+  $('balance').textContent=error.message
+ }
+}
+$('exportar').onclick=async()=>{
+ const escenario=actualizarRevision()
+ if(!escenario){
+  $('diagnostico').open=true
+  $('diagnostico').scrollIntoView({block:'nearest'})
+  return
+ }
+ const original=project
+ const revision=JSON.stringify(escenario)
+ $('exportar').disabled=true
+ try{
+  for(const [clave,nodoExportado] of Object.entries(escenario.nodos)){
+   for(const [rumbo,src] of Object.entries(nodoExportado.vistas)){
+    const imagen=new Image()
+    imagen.src=src
+    const legible=await imagen.decode().then(()=>true,()=>false)
+    if(original!==project || tour)return
+    if(!legible || !imagen.naturalHeight || imagen.naturalWidth<=imagen.naturalHeight){
+     id=Number(clave.slice(1))
+     d=Number(rumbo)/90
+     render('Sustituye esta vista por una imagen horizontal válida.')
+     return
+    }
+   }
+  }
+  if(JSON.stringify(actualizarRevision())!==revision)return render('El mapa ha cambiado. Vuelve a exportar.')
+  const enlace=document.createElement('a')
+  enlace.href=URL.createObjectURL(new Blob([revision],{type:'application/json'}))
+  enlace.download='escenario.json'
+  enlace.click()
+  setTimeout(()=>URL.revokeObjectURL(enlace.href),30000)
+  $('status').textContent='Exportación solicitada. Abre escenario.json en el visor. Guarda también el proyecto para seguir editando.'
+ }finally{
+  $('exportar').disabled=false
+ }
+}
 function load(p){
  if(dirty&&!confirm('¿Descartar los cambios sin guardar?'))return
  project=p;id=p.start.id;d=p.start.d;dirty=false;historyStack=[];render()
@@ -277,7 +336,7 @@ function filtrar(){
   boton.hidden = !boton.title.toLowerCase().includes(texto)
   if(!boton.hidden) visibles++
  }
- $('count').textContent = visibles+' de '+miniaturas.size
+ $('galleryCount').textContent = visibles+' de '+miniaturas.size
 }
 $('search').oninput = filtrar
 $('library').onchange = () => {

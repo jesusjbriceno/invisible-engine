@@ -18,6 +18,8 @@ Usa ↑ y ↓ para caminar, ← y → para girar y Q/E para los laterales. El vi
 
 En Studio abre el banco de imágenes, selecciona fotos horizontales y asigna cada miniatura a la posición y orientación activas. Guarda el borrador JSON con las imágenes incluidas. El formato editable invisible-studio/0.1 admite vistas pendientes. Recorrer avisa si falta una toma.
 
+Pulsa **Exportar escenario** para descargar `escenario.json` con las imágenes incluidas. El panel de pendientes lleva a cada orientación sin foto y a las posiciones sin conexión. Studio comprueba la decodificación y el formato horizontal. Cada casilla equivale a un metro y cada camino genera dos salidas. Abre el JSON en el [visor local](http://localhost:8174/?abrir). Para publicarlo, sirve el archivo junto al visor y utiliza `?escenario=escenario.json`.
+
 El visor consume manifiestos v1 con cuatro vistas por posición. Usa [la galería](visor/escenarios/galeria/escenario.json) como ejemplo. Los ejes son este y norte en metros. Las claves 0, 90, 180 y 270 representan norte, este, sur y oeste. Cada salida requiere un destino explícito. Revisa las oclusiones y todo el trayecto entre cámaras antes de publicar. Las rutas de recursos son relativas al manifiesto.
 
 ## Desarrollo
@@ -26,7 +28,7 @@ El motor en [TypeScript](visor/motor.ts) valida el grafo, resuelve acciones y se
 
 ## Próximos hitos
 
-1. Exportar proyectos completos de Studio a manifiesto v1 y validar los recursos.
+1. Permitir ajustar la distancia entre posiciones y exportar recursos externos.
 2. Probar recuperación de cargas fallidas y consumo de memoria en móvil.
 3. Documentar la integración externa y publicar una primera versión con SemVer.
 
