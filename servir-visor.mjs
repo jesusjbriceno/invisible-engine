@@ -1,26 +1,104 @@
 import http from "node:http";
-import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { realpathSync } from "node:fs";
+import { readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const root = fileURLToPath(new URL("./visor/", import.meta.url));
+const ROOT_POR_DEFECTO = fileURLToPath(new URL("./visor/", import.meta.url));
+export const HOST_POR_DEFECTO = "127.0.0.1";
+export const PUERTO_POR_DEFECTO = 8174;
+
 const types = new Map(Object.entries({
   ".html": "text/html", ".js": "text/javascript", ".css": "text/css",
   ".json": "application/json", ".svg": "image/svg+xml"
 }));
 
-http.createServer(async (req, res) => {
-  try {
-    const url = new URL(req.url, "http://localhost");
-    const file = path.resolve(root, "." + decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname));
-    const type = types.get(path.extname(file));
-    if (!file.startsWith(root) || !type) throw Error();
-    const data = await readFile(file);
-    res.writeHead(200, { "Content-Type": type + "; charset=utf-8", "Cache-Control": "no-store" });
-    res.end(data);
-  } catch {
-    res.writeHead(404);
-    res.end();
-  }
-}).listen(Number(process.env.VISOR_PORT ?? 8174), "0.0.0.0", () => console.log("Visor HTTP activo en el puerto", process.env.VISOR_PORT ?? 8174));
+function construirCsp(hashesScript = []) {
+  const scriptSrc = ["'self'", ...hashesScript].join(" ");
+  return `default-src 'none'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`;
+}
 
+function cabecerasSeguridad(csp) {
+  return {
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "X-Frame-Options": "DENY",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+    "Content-Security-Policy": csp
+  };
+}
+
+function hashesScriptsInline(html) {
+  const hashes = [];
+  const re = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
+  for (const match of html.matchAll(re)) {
+    if (/\bsrc\s*=/i.test(match[1]) || !match[2]) continue;
+    const digest = createHash("sha256").update(match[2], "utf8").digest("base64");
+    hashes.push(`'sha256-${digest}'`);
+  }
+  return hashes;
+}
+
+export function resolverConfiguracion({ root = ROOT_POR_DEFECTO, host, port, env = process.env } = {}) {
+  return {
+    root: path.resolve(root),
+    host: host ?? (env.VISOR_HOST || HOST_POR_DEFECTO),
+    port: port ?? Number(env.VISOR_PORT ?? PUERTO_POR_DEFECTO)
+  };
+}
+
+export function crearServidor({ root, host, port, env = process.env } = {}) {
+  const config = resolverConfiguracion({ root, host, port, env });
+  const rootReal = realpathSync(config.root);
+  const prefijoRoot = rootReal.endsWith(path.sep) ? rootReal : rootReal + path.sep;
+  const cspDefecto = construirCsp();
+
+  const server = http.createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url, "http://localhost");
+      const ruta = decodeURIComponent(url.pathname === "/" ? "/index.html" : url.pathname);
+      const file = path.resolve(rootReal, "." + ruta);
+      const real = await realpath(file);
+      if (!real.startsWith(prefijoRoot)) throw Error();
+      const type = types.get(path.extname(real));
+      if (!type) throw Error();
+      const info = await stat(real);
+      if (!info.isFile()) throw Error();
+      const data = await readFile(real);
+      // Los scripts inline (Studio) se autorizan por hash de los bytes servidos.
+      const csp = type === "text/html" ? construirCsp(hashesScriptsInline(data.toString("utf8"))) : cspDefecto;
+      res.writeHead(200, {
+        "Content-Type": type + "; charset=utf-8",
+        "Cache-Control": "no-store",
+        ...cabecerasSeguridad(csp)
+      });
+      res.end(data);
+    } catch {
+      if (!res.headersSent) {
+        res.writeHead(404, {
+          "Cache-Control": "no-store",
+          ...cabecerasSeguridad(cspDefecto)
+        });
+      }
+      res.end();
+    }
+  });
+  server.host = config.host;
+  server.port = config.port;
+  return server;
+}
+
+function esModuloPrincipal() {
+  if (typeof import.meta.main === "boolean") return import.meta.main;
+  return Boolean(process.argv[1]) && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+}
+
+if (esModuloPrincipal()) {
+  const config = resolverConfiguracion();
+  const server = crearServidor(config);
+  server.listen(config.port, config.host, () => {
+    console.log(`Visor HTTP activo en http://${config.host}:${config.port}`);
+  });
+}
