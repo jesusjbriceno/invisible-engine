@@ -28,7 +28,7 @@ Activa **Permitir vistas parciales** en Studio para exportar con `vistasParciale
 
 ## Desarrollo
 
-El motor en [TypeScript](visor/motor.ts) valida el grafo, resuelve acciones y selecciona vistas. El [visor](visor/visor.ts) gestiona controles, precarga, animación y minimapa. Ejecuta `node visor/compilar.mjs` para regenerar JavaScript y `node --test` para verificar los ejemplos.
+El motor en [TypeScript](visor/motor.ts) valida el grafo, resuelve acciones y selecciona vistas. El [visor](visor/visor.ts) gestiona controles, precarga, animación y minimapa. El formato del manifiesto, las unidades, la política de URL, los límites y la compatibilidad están descritos en el [contrato del manifiesto v1](docs/contrato-v1.md). Ejecuta `node visor/compilar.mjs` para regenerar JavaScript y `node --test` para verificar los ejemplos.
 
 ## Próximos hitos
 

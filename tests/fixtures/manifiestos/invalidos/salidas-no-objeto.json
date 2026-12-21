@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "titulo": "Sala de prueba",
+  "inicio": {
+    "nodo": "a",
+    "rumbo": 0
+  },
+  "nodos": {
+    "a": {
+      "nombre": "A",
+      "xy": [
+        0,
+        0
+      ],
+      "salidas": "b",
+      "vistas": {
+        "0": "vistas/a-0.svg",
+        "90": "vistas/a-90.svg",
+        "180": "vistas/a-180.svg",
+        "270": "vistas/a-270.svg"
+      },
+      "intermedias": {
+        "45": "vistas/a-45.svg"
+      }
+    },
+    "b": {
+      "nombre": "B",
+      "xy": [
+        0,
+        1
+      ],
+      "salidas": {
+        "180": "a"
+      },
+      "vistas": {
+        "0": "vistas/b-0.svg",
+        "90": "vistas/b-90.svg",
+        "180": "vistas/b-180.svg",
+        "270": "vistas/b-270.svg"
+      }
+    }
+  },
+  "cartelas": [
+    {
+      "vista": {
+        "nodo": "a",
+        "rumbo": 0
+      },
+      "rect": [
+        0.1,
+        0.1,
+        0.2,
+        0.2
+      ],
+      "titulo": "Cartela",
+      "texto": "Texto de prueba"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import { imagenDe, preparar, resolver, seleccionar } from "./motor.js";
+import { imagenDe, preparar, resolver, rutaEscenarioPermitida, seleccionar } from "./motor.js";
 import type { Accion, Escenario, Pose } from "./motor.js";
 
 const $ = (id: string) => document.getElementById(id)!;
@@ -300,8 +300,14 @@ async function iniciar(escenario: Escenario) {
 
 async function cargar() {
   const ruta = new URLSearchParams(location.search).get("escenario") ?? "escenarios/sala/escenario.json";
+  if (!rutaEscenarioPermitida(ruta, location.href)) {
+    throw new Error("Escenario fuera del mismo origen");
+  }
   const response = await fetch(ruta);
   if (!response.ok) throw new Error("Manifiesto HTTP " + response.status);
+  if (!rutaEscenarioPermitida(response.url, location.href)) {
+    throw new Error("Escenario fuera del mismo origen");
+  }
   await iniciar(preparar(await response.json(), response.url));
 }
 
