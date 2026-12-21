@@ -97,6 +97,9 @@ export function seleccionar(e: Escenario, desde: Pose, hasta: Pose) {
 export function preparar(e: Escenario, base: string, opciones: { origenes?: string[] } = { origenes: [] }): Escenario {
   if (!esObjeto(e)) throw new Error("Manifiesto inválido: debe ser un objeto");
   const m = e as unknown as Record<string, unknown>;
+  if (typeof m.format === "string" && m.format.startsWith("invisible-studio/")) {
+    throw new Error("Es un borrador de Studio: ábrelo en Studio y pulsa Exportar escenario");
+  }
   if (m.version !== 1) throw new Error("Campo version inválido");
   if (typeof m.titulo !== "string" || !m.titulo.trim()) throw new Error("Campo titulo inválido");
   if (m.vistasParciales !== undefined && typeof m.vistasParciales !== "boolean") {

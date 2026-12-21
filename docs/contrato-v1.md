@@ -89,6 +89,7 @@ Los límites dejan holgura para visitas de cientos de posiciones y para fotos de
 - `Manifiesto inválido: debe ser un objeto`
 - `Base inválida`
 - `Campo origenes inválido`
+- `Es un borrador de Studio: ábrelo en Studio y pulsa Exportar escenario` (el fichero tiene `format: "invisible-studio/…"`)
 - `Campo nodos inválido`
 - `Campo vistas inválido: <nodo>`
 - `Campo xy inválido: <nodo>`

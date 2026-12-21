@@ -415,3 +415,9 @@ test("PRESERVE · preparar sin tercer argumento mantiene la API y resuelve rutas
   assert.doesNotThrow(() => preparar(f, BASE, {}));
   assert.equal(f.nodos.a.vistas[0], "https://example.org/visor/vistas/a-0.svg");
 });
+
+test("S1 · un borrador de Studio se rechaza con un mensaje que indica cómo exportarlo", () => {
+  const borrador = { format: "invisible-studio/0.1", title: "Prueba", start: { id: 1, d: 0 }, nodes: [], links: [] };
+  lanzaError(() => motor.preparar(borrador, BASE),
+    "Es un borrador de Studio: ábrelo en Studio y pulsa Exportar escenario");
+});
