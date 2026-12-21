@@ -1,0 +1,7 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sala de exposición · Invisible Engine</title><link rel="stylesheet" href="sala.css">
+<header><strong>Invisible Engine</strong><span>Laboratorio / 02</span></header>
+<main><h1>Sala de exposición</h1>
+<section class="visor" aria-label="Vista de la sala hacia el norte"><img id="base" src="vistas/entrada.svg" alt="Sala con columna de piedra y cuadro rojo al fondo"><img id="overlay" alt="" hidden></section>
+<div class="nav"><div><strong id="estado" aria-live="polite">Entrada</strong><small id="pos">0,00 m · Norte</small></div><div class="buttons"><button id="back" disabled>↓ Retroceder</button><button id="next" disabled>↑ Avanzar</button></div></div>
+<section class="ajustes"><label>Transición<select id="modo"><option value="cut">Corte</option><option value="fade">Fundido</option><option value="zoom">Zoom con fundido</option><option value="frame">Fotograma intermedio</option></select></label><label>Duración <output id="ms">150 ms</output><input id="dur" type="range" min="100" max="1200" step="50" value="150"></label></section>
+</main><script defer src="visor.js"></script></html>

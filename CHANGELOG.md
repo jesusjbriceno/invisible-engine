@@ -4,6 +4,8 @@
 
 - Contrato del manifiesto v1 documentado y reforzado: validación en español sin excepciones nativas y con mensajes específicos por campo, identificadores reservados, política de URL con orígenes ampliables (`opciones.origenes` en código), límites exportados, carga del visor restringida al mismo origen y ejemplos versionados con pruebas tabulares. Los manifiestos v1 que antes se aceptaban ahora se rechazan si usan URLs de otros orígenes o `data:` que no sean de imagen, o si tienen `titulo`, `nombre` o títulos de cartela en blanco.
 
+- Servidor del visor enlazado a 127.0.0.1 por defecto (VISOR_HOST opcional), contención de symlinks con realpath y cabeceras de seguridad (nosniff, Referrer-Policy, X-Frame-Options, COOP, Permissions-Policy y CSP). La CSP solo admite manifiestos e imágenes del mismo origen o incrustados (`data:`, `blob:`).
+
 - Vistas parciales opcionales en Studio y visor, con giros entre fotos disponibles y validación del rumbo compartido.
 
 - Exportación de Studio a v1, diagnóstico de vistas y apertura local desde el visor.
