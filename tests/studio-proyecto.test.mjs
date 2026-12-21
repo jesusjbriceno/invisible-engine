@@ -403,3 +403,54 @@ test("Studio no descarga escenarios con cartelas inválidas y muestra el error d
   assert.equal(studio.descargas.length, 0);
   assert.match(studio.elementos.get("status").textContent, /Cartela inválida: campo rect/);
 });
+
+test("Studio exporta una intermedia relativa bajo file:/// sin convertirla en ruta absoluta", async () => {
+  const studio = cargarStudio();
+  const original = borradorCompleto();
+  original.nodes[0].intermedias = { 45: "vistas/intermedia.jpg" };
+  const entrada = studio.elementos.get("json");
+  entrada.files = [{ text: async () => JSON.stringify(original) }];
+  await entrada.onchange();
+  studio.evaluar("globalThis.location = { href: 'file:///tmp/visor/studio/index.html' }");
+  await studio.elementos.get("exportar").onclick();
+  assert.equal(studio.descargas.length, 1);
+  const exportado = JSON.parse(studio.descargas[0]);
+  assert.equal(exportado.nodos.p5.intermedias[45], "vistas/intermedia.jpg");
+
+  const invalido = borradorCompleto();
+  invalido.nodes[0].intermedias = { 45: "https://externo.example/intermedia.jpg" };
+  entrada.files = [{ text: async () => JSON.stringify(invalido) }];
+  await entrada.onchange();
+  await studio.elementos.get("exportar").onclick();
+  assert.equal(studio.descargas.length, 1);
+  assert.match(studio.elementos.get("status").textContent, /URL no permitida en intermedias: p5\/45/);
+});
+
+test("Studio elimina las cartelas de la posición borrada y deshacer las recupera", async () => {
+  const studio = cargarStudio();
+  const original = borradorCompleto();
+  original.cartelas = [
+    { vista: { nodo: "p2", rumbo: 270 }, rect: [0, 0, 1, 1], titulo: "Fin", texto: "" },
+    { vista: { nodo: "p5", rumbo: 270 }, rect: [0, 0, 1, 1], titulo: "Inicio", texto: "" }
+  ];
+  const entrada = studio.elementos.get("json");
+  entrada.files = [{ text: async () => JSON.stringify(original) }];
+  await entrada.onchange();
+  studio.evaluar("move('ArrowUp')");
+  assert.equal(studio.evaluar("id"), 2);
+  studio.respuestas.push(true);
+  studio.elementos.get("remove").onclick();
+  assert.equal(studio.evaluar("id"), 5);
+  assert.deepEqual(
+    JSON.parse(studio.evaluar("JSON.stringify(project.cartelas.map(c => c.titulo))")),
+    ["Inicio"]
+  );
+  assert.deepEqual(JSON.parse(studio.evaluar("JSON.stringify(project.links)")), []);
+  studio.elementos.get("undo").onclick();
+  assert.deepEqual(
+    JSON.parse(studio.evaluar("JSON.stringify(project.cartelas.map(c => c.titulo))")),
+    ["Fin", "Inicio"]
+  );
+  assert.deepEqual(JSON.parse(studio.evaluar("JSON.stringify(project.links)")), [[5, 2]]);
+  assert.deepEqual(JSON.parse(studio.evaluar("JSON.stringify(project.nodes.map(n => n.id))")), [5, 2]);
+});

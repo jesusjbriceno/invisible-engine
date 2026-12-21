@@ -148,6 +148,40 @@ test("EdicionStudio fija inicio, protege la posición inicial y elimina posició
   assert.deepEqual(JSON.parse(JSON.stringify(p.start)), { id: 9, d: 2 });
 });
 
+test("EdicionStudio elimina solo las cartelas de la posición y deshacer las restaura sin reasignar ids", () => {
+  const { con } = cargarModulos();
+  const p = {
+    format: "invisible-studio/0.1",
+    title: "Prueba",
+    start: { id: 1, d: 0 },
+    links: [[1, 2]],
+    nodes: [
+      { id: 1, name: "Uno", x: 1, y: 0, images: { 0: "n.jpg" } },
+      { id: 2, name: "Dos", x: 0, y: 0, images: { 0: "n.jpg" } }
+    ],
+    cartelas: [
+      { vista: { nodo: "p2", rumbo: 0 }, rect: [0, 0, 1, 1], titulo: "De dos", texto: "" },
+      { vista: { nodo: "p1", rumbo: 0 }, rect: [0, 0, 1, 1], titulo: "De uno", texto: "" },
+      { vista: { nodo: "p9", rumbo: 0 }, rect: [0, 0, 1, 1], titulo: "Otra", texto: "" }
+    ]
+  };
+  const historial = [];
+  assert.equal(con({ p, historial }, "EdicionStudio.checkpoint(historial, p, 1, 0)"), true);
+  const inicio = con({ p }, "EdicionStudio.eliminarPosicion(p, 2)");
+  assert.deepEqual(JSON.parse(JSON.stringify(inicio)), { id: 1, d: 0 });
+  assert.deepEqual(JSON.parse(JSON.stringify(p.cartelas.map(c => c.titulo))), ["De uno", "Otra"]);
+  const nueva = con({ p }, "EdicionStudio.agregarPosicionVecina(p, 1, 1)");
+  assert.equal(nueva.id, 2);
+  assert.deepEqual(JSON.parse(JSON.stringify(p.cartelas.map(c => c.titulo))), ["De uno", "Otra"]);
+  const prev = con({ historial }, "EdicionStudio.deshacer(historial)");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(prev.proyecto.cartelas.map(c => c.titulo))),
+    ["De dos", "De uno", "Otra"]
+  );
+  assert.deepEqual(JSON.parse(JSON.stringify(prev.proyecto.nodes.map(n => n.id))), [1, 2]);
+  assert.deepEqual(JSON.parse(JSON.stringify(prev.proyecto.links)), [[1, 2]]);
+});
+
 test("EdicionStudio renombra título y posición con texto recortado y rechaza vacíos", () => {
   const { con } = cargarModulos();
   const p = proyecto();
@@ -214,6 +248,29 @@ test("EdicionStudio recorre borradores con enlaces repetidos y vistas incompleta
     JSON.parse(JSON.stringify(con({ p }, "EdicionStudio.navegar(p, {id: 5, d: 3}, 'ArrowLeft')"))),
     { ok: false, mensaje: "Falta la vista Sur de Inicio." }
   );
+});
+
+test("EdicionStudio navega con una proyección ligera sin serializar cartelas ni intermedias", () => {
+  const { con } = cargarModulos();
+  const p = proyecto();
+  p.nodes[0].intermedias = { 45: "intermedia.jpg" };
+  p.cartelas = [{ vista: { nodo: "p5", rumbo: 270 }, rect: [0, 0, 1, 1], titulo: "Cartela", texto: "" }];
+  const proyeccion = con({ p }, "ExportarStudio.escenarioRecorrido(p)");
+  assert.equal(Object.hasOwn(proyeccion, "cartelas"), false);
+  assert.equal(Object.hasOwn(proyeccion.nodos.p5, "intermedias"), false);
+  assert.equal(proyeccion.nodos.p5.vistas["270"], "o.jpg");
+  const resultado = con({ p }, `(() => {
+    const original = JSON.stringify;
+    let serializaciones = 0;
+    JSON.stringify = (...args) => { serializaciones++; return original(...args); };
+    try {
+      return { salida: EdicionStudio.navegar(p, { id: 5, d: 3 }, 'ArrowUp'), serializaciones };
+    } finally {
+      JSON.stringify = original;
+    }
+  })()`);
+  assert.equal(resultado.serializaciones, 0);
+  assert.deepEqual(JSON.parse(JSON.stringify(resultado.salida)), { ok: true, id: 2, d: 3 });
 });
 
 test("EdicionStudio consulta Motor.resolver para decidir la navegación", () => {

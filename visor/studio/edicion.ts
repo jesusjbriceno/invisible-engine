@@ -130,6 +130,15 @@ var EdicionStudio = (() => {
 
   function eliminarPosicion(proyecto: Proyecto, id: number): { id: number; d: number } | null {
     if (!puedeEliminar(proyecto, id)) return null;
+    if (Array.isArray(proyecto.cartelas)) {
+      const clave = "p" + id;
+      proyecto.cartelas = proyecto.cartelas.filter(cartela => {
+        if (typeof cartela !== "object" || cartela === null) return true;
+        const vista = (cartela as { vista?: unknown }).vista;
+        if (typeof vista !== "object" || vista === null) return true;
+        return (vista as { nodo?: unknown }).nodo !== clave;
+      });
+    }
     proyecto.nodes = proyecto.nodes.filter(n => n.id !== id);
     proyecto.links = proyecto.links.filter(par => !par.includes(id));
     return { id: proyecto.start.id, d: proyecto.start.d };

@@ -171,7 +171,53 @@ test("ExportarStudio valida el escenario final con el motor canónico y una copi
   const antesRelativo = JSON.stringify(relativo);
   const validado = con({ relativo }, "ExportarStudio.validarEscenario(relativo, 'https://example.org/')");
   assert.equal(JSON.stringify(relativo), antesRelativo);
-  assert.equal(validado.nodos.a.vistas[0], "https://example.org/a.jpg");
+  assert.equal(validado.nodos.a.vistas[0], "a.jpg");
+});
+
+test("validarEscenario valida una copia separada y devuelve otra con las referencias originales", () => {
+  const relativo = {
+    version: 1,
+    titulo: "Relativo",
+    inicio: { nodo: "a", rumbo: 0 },
+    nodos: {
+      a: {
+        nombre: "A",
+        xy: [0, 0],
+        salidas: {},
+        vistas: { 0: "fotos/a.jpg", 90: "fotos/b.jpg", 180: "fotos/c.jpg", 270: "fotos/d.jpg" },
+        intermedias: { 45: "fotos/45.jpg" }
+      }
+    },
+    cartelas: [{ vista: { nodo: "a", rumbo: 0 }, rect: [0, 0, 1, 1], titulo: "Cartela", texto: "" }]
+  };
+  const antes = JSON.stringify(relativo);
+  const { con } = cargarClasico("../visor/studio/motor.js", "../visor/studio/exportar.js");
+  const validado = con(
+    { relativo },
+    "ExportarStudio.validarEscenario(relativo, 'file:///tmp/visor/escenario.json')"
+  );
+  assert.equal(JSON.stringify(relativo), antes);
+  assert.equal(validado.nodos.a.vistas[0], "fotos/a.jpg");
+  assert.equal(validado.nodos.a.intermedias[45], "fotos/45.jpg");
+  assert.equal(validado.cartelas[0].titulo, "Cartela");
+  validado.nodos.a.vistas[0] = "cambio.jpg";
+  validado.nodos.a.intermedias[45] = "cambio.jpg";
+  validado.cartelas[0].titulo = "Cambio";
+  assert.equal(JSON.stringify(relativo), antes);
+  const segundo = con(
+    { relativo },
+    "ExportarStudio.validarEscenario(relativo, 'file:///tmp/visor/escenario.json')"
+  );
+  assert.equal(segundo.nodos.a.vistas[0], "fotos/a.jpg");
+  assert.equal(segundo.nodos.a.intermedias[45], "fotos/45.jpg");
+  assert.equal(segundo.cartelas[0].titulo, "Cartela");
+
+  const externo = JSON.parse(antes);
+  externo.nodos.a.intermedias[45] = "https://externo.example/45.jpg";
+  assert.throws(
+    () => con({ externo }, "ExportarStudio.validarEscenario(externo, 'file:///tmp/visor/escenario.json')"),
+    /URL no permitida en intermedias: a\/45/
+  );
 });
 
 test("ExportarStudio no silencia campos inválidos ni muta el borrador al fallar", () => {

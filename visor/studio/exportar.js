@@ -52,7 +52,7 @@ var ExportarStudio = (() => {
     return JSON.parse(JSON.stringify(valor))     ;
   }
 
-  function convertir(proyecto          , estricto = true)                                                     {
+  function convertir(proyecto          , estricto = true, incluirOpcionales = true)                                                     {
     const errores                  = [];
     const parcial = proyecto.vistasParciales === true;
     const nodos                                = {};
@@ -72,7 +72,9 @@ var ExportarStudio = (() => {
         errores.push({ id, d: proyecto.start.d, motivo: "Falta la vista inicial" });
       }
       const nodo                = { nombre: name.trim() || clave, xy: [x, y], vistas, salidas: {} };
-      if (posicion.intermedias !== undefined) nodo.intermedias = clonar(posicion.intermedias);
+      if (incluirOpcionales && posicion.intermedias !== undefined) {
+        nodo.intermedias = clonar(posicion.intermedias);
+      }
       nodos[clave] = nodo;
     }
     for (const [a, b] of proyecto.links) {
@@ -111,7 +113,9 @@ var ExportarStudio = (() => {
       inicio,
       nodos
     };
-    if (proyecto.cartelas !== undefined) escenario.cartelas = clonar(proyecto.cartelas);
+    if (incluirOpcionales && proyecto.cartelas !== undefined) {
+      escenario.cartelas = clonar(proyecto.cartelas);
+    }
     return { errores, escenario };
   }
 
@@ -121,8 +125,10 @@ var ExportarStudio = (() => {
     return { errores, escenario };
   }
 
+  // Proyección ligera y permisiva para recorrer: omite cartelas e intermedias y
+  // tolera enlaces repetidos; Motor.resolver solo necesita nodos, vistas y salidas.
   function escenarioRecorrido(proyecto          )            {
-    return convertir(proyecto, false).escenario;
+    return convertir(proyecto, false, false).escenario;
   }
 
   function basePorDefecto()         {
@@ -137,9 +143,11 @@ var ExportarStudio = (() => {
     if (!motor || typeof motor.preparar !== "function") {
       throw new Error("El motor no está disponible para validar el escenario.");
     }
-    const copia = clonar(escenario)             ;
-    motor.preparar(copia                                      , base || basePorDefecto());
-    return copia;
+    // preparar muta las referencias de URL: se valida una copia separada y se
+    // devuelve otra copia independiente con las referencias originales intactas.
+    const validacion = clonar(escenario)             ;
+    motor.preparar(validacion                                      , base || basePorDefecto());
+    return clonar(escenario)             ;
   }
 
   function exportarEscenario(proyecto          , base         )           {
