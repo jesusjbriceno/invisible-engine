@@ -6,7 +6,7 @@ Motor web experimental para visitar espacios con fotografías o renders. Cada po
 
 ## Probar en local
 
-Con Node.js 24 desde la raíz, ejecuta `node servir-visor.mjs`. El servidor escucha en el puerto 8174 en todas las interfaces para probar desde la red local.
+Con Node.js 24 desde la raíz, ejecuta `node servir-visor.mjs`. El servidor escucha en `127.0.0.1:8174` por defecto. Para probar desde la red local, ejecuta `VISOR_HOST=0.0.0.0 node servir-visor.mjs` solo en una red de confianza.
 
 - [Sala original](http://localhost:8174/) con cinco posiciones y una cartela interactiva.
 - [Galería verde](http://localhost:8174/index.html?escenario=escenarios/galeria/escenario.json) con tres posiciones y dos tramos de distinta longitud.
