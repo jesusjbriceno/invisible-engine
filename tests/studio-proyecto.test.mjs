@@ -95,22 +95,25 @@ function cargarStudio() {
   const confirmaciones = [];
   const respuestas = [];
   const descargas = [];
+  function URLStub(url, base) { return new URL(url, base); }
+  URLStub.createObjectURL = blob => { descargas.push(blob.partes.join("")); return "blob:studio"; };
+  URLStub.revokeObjectURL = () => {};
   const contexto = {
     document: documento,
     console,
     setTimeout() { return 0; },
     clearTimeout() {},
-    URL: {
-      createObjectURL(blob) { descargas.push(blob.partes.join("")); return "blob:studio"; },
-      revokeObjectURL() {}
-    },
+    URL: URLStub,
     Blob: class Blob {
       constructor(partes, opciones = {}) {
         this.partes = partes;
         this.type = opciones.type ?? "";
       }
     },
-    Image: class Image {},
+    Image: class Image {
+      constructor() { this.naturalWidth = 1200; this.naturalHeight = 800; }
+      decode() { return Promise.resolve(); }
+    },
     FileReader: class FileReader {},
     confirm(mensaje) {
       confirmaciones.push(mensaje);
@@ -120,8 +123,7 @@ function cargarStudio() {
   };
   contexto.window = contexto;
   const vm = createContext(contexto);
-  runInContext(fuenteProyecto, vm);
-  runInContext(leerFuente("../visor/studio/exportar.js"), vm);
+  for (const src of srcs) runInContext(leerFuente("../visor/studio/" + src), vm);
   runInContext(inline, vm);
   return {
     vm,
@@ -262,7 +264,7 @@ test("Guardar y reabrir conserva todos los datos y extensiones del borrador", ()
 
 test("Studio carga proyecto.js antes del resto de scripts clásicos", () => {
   const studio = cargarStudio();
-  assert.deepEqual(studio.srcs, ["proyecto.js", "exportar.js"]);
+  assert.deepEqual(studio.srcs, ["proyecto.js", "motor.js", "exportar.js", "edicion.js"]);
 });
 
 test("Abrir un fichero mal formado no reemplaza el proyecto activo ni pierde cambios sin guardar", async () => {
@@ -340,4 +342,64 @@ test("Guardar desde Studio descarga el borrador completo y marca el estado limpi
 
   studio.elementos.get("reset").onclick();
   assert.equal(studio.evaluar("project.title"), "Mi primer mapa");
+});
+
+test("Studio alterna caminos y deshace desde los módulos extraídos", async () => {
+  const studio = cargarStudio();
+  const original = borradorCompleto();
+  const entrada = studio.elementos.get("json");
+  entrada.files = [{ text: async () => JSON.stringify(original) }];
+  await entrada.onchange();
+  assert.equal(studio.evaluar("id"), 5);
+  assert.equal(studio.evaluar("d"), 3);
+
+  studio.evaluar("move('ArrowUp')");
+  assert.equal(studio.evaluar("id"), 2);
+  assert.equal(studio.evaluar("d"), 3);
+  studio.evaluar("move('ArrowDown')");
+  assert.equal(studio.evaluar("id"), 5);
+
+  studio.evaluar("choose(3)");
+  studio.elementos.get("edge").onclick();
+  assert.deepEqual(JSON.parse(studio.evaluar("JSON.stringify(project.links)")), []);
+  assert.equal(studio.evaluar("dirty"), true);
+  assert.equal(studio.evaluar("historyStack.length"), 1);
+  studio.elementos.get("undo").onclick();
+  assert.deepEqual(JSON.parse(studio.evaluar("JSON.stringify(project.links)")), [[5, 2]]);
+  assert.equal(studio.evaluar("dirty"), true);
+});
+
+test("Studio exporta con el motor canónico conservando cartelas e intermedias sin mutar el borrador", async () => {
+  const studio = cargarStudio();
+  const original = borradorCompleto();
+  original.vistasParciales = true;
+  original.extension = { conservar: true };
+  original.nodes[0].intermedias = { 45: imagen.webp };
+  original.cartelas = [{ vista: { nodo: "p5", rumbo: 270 }, rect: [0, 0, 1, 1], titulo: "Cartela", texto: "" }];
+  const entrada = studio.elementos.get("json");
+  entrada.files = [{ text: async () => JSON.stringify(original) }];
+  await entrada.onchange();
+  const antes = studio.evaluar("JSON.stringify(project)");
+  await studio.elementos.get("exportar").onclick();
+  assert.equal(studio.evaluar("JSON.stringify(project)"), antes);
+  assert.equal(studio.descargas.length, 1);
+  const exportado = JSON.parse(studio.descargas[0]);
+  assert.equal(exportado.version, 1);
+  assert.equal(exportado.vistasParciales, true);
+  assert.deepEqual(exportado.cartelas, original.cartelas);
+  assert.deepEqual(exportado.nodos.p5.intermedias, original.nodes[0].intermedias);
+  assert.deepEqual(exportado.nodos.p5.vistas, { 0: imagen.jpeg, 90: imagen.png, 180: imagen.webp, 270: imagen.avif });
+  assert.match(studio.elementos.get("status").textContent, /Exportación solicitada/);
+});
+
+test("Studio no descarga escenarios con cartelas inválidas y muestra el error del motor", async () => {
+  const studio = cargarStudio();
+  const original = borradorCompleto();
+  original.cartelas = [{ vista: { nodo: "p5", rumbo: 270 }, rect: [0, 0, 0, 1], titulo: "Mala", texto: "" }];
+  const entrada = studio.elementos.get("json");
+  entrada.files = [{ text: async () => JSON.stringify(original) }];
+  await entrada.onchange();
+  await studio.elementos.get("exportar").onclick();
+  assert.equal(studio.descargas.length, 0);
+  assert.match(studio.elementos.get("status").textContent, /Cartela inválida: campo rect/);
 });

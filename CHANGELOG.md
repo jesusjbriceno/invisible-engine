@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- Studio separa la edición, el historial y la navegación en `visor/studio/edicion.ts` (script clásico `edicion.js`) y la exportación en `visor/studio/exportar.ts` (`exportar.js`). La navegación reutiliza `resolver` del motor mediante un adaptador clásico generado desde `visor/motor.ts` para `file://`. La exportación valida el escenario final con el motor canónico, conserva cartelas e intermedias cuando están presentes y no modifica el borrador. Se conservan las vistas parciales, los borradores incompletos y `revisarEscenario`.
+
 - Studio separa la lógica de proyecto en `visor/studio/proyecto.ts` (script clásico `visor/studio/proyecto.js`): proyecto inicial, validación de borradores incompletos, lectura y serialización conservan todos los datos admitidos y los campos adicionales. Abrir un escenario v1 o un archivo mal formado muestra una indicación en español sin reemplazar el proyecto activo, y reemplazar un borrador con cambios sin guardar mantiene la confirmación.
 
 - Contrato del manifiesto v1 documentado y reforzado: validación en español sin excepciones nativas y con mensajes específicos por campo, identificadores reservados, política de URL con orígenes ampliables (`opciones.origenes` en código), límites exportados, carga del visor restringida al mismo origen y ejemplos versionados con pruebas tabulares. Los manifiestos v1 que antes se aceptaban ahora se rechazan si usan URLs de otros orígenes o `data:` que no sean de imagen, o si tienen `titulo`, `nombre` o títulos de cartela en blanco.

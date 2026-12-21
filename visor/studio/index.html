@@ -51,22 +51,17 @@ summary{cursor:pointer;color:#a2eccb;font-weight:600}
 <div id="pair"></div><div class="row spread"><button id="prevPair">← Anterior</button><output id="count"></output><button id="nextPair">Siguiente →</button></div></dialog>
 <dialog id="link"><h2 id="destination"></h2><p id="detail"></p><button id="go" class="primary"></button><button id="edge"></button><button id="cancel">Cancelar</button></dialog></main>
 <script src="proyecto.js"></script>
+<script src="motor.js"></script>
 <script src="exportar.js"></script>
+<script src="edicion.js"></script>
 <script>
 const $=id=>document.getElementById(id)
-const labels=['Norte','Este','Sur','Oeste'], letters=['N','E','S','O'], delta=[[0,1],[1,0],[0,-1],[-1,0]]
+const labels=EdicionStudio.RUMBOS, letters=EdicionStudio.LETRAS
 let project=ProyectoStudio.inicial(), id=1,d=0,tour=false,dirty=false,historyStack=[],pending,origin
-const node=(key=id)=>project.nodes.find(n=>n.id===key)
-function adjacent(direction){
- const [x,y]=delta[direction]
- return project.nodes.find(n=>n.x===node().x+x&&n.y===node().y+y)
-}
-function connected(target){return target&&project.links.some(pair=>pair.includes(id)&&pair.includes(target.id))}
-function checkpoint(){
- historyStack.push({project:{...project,links:[...project.links]},nodes:project.nodes.map(n=>({...n,images:{...n.images}})),id,d})
- if(historyStack.length>12)historyStack.shift()
- dirty=true
-}
+const node=(key=id)=>EdicionStudio.nodo(project,key)
+const adjacent=direction=>EdicionStudio.vecino(project,id,direction)
+const connected=target=>target&&EdicionStudio.conectado(project,id,target.id)
+function checkpoint(){dirty=EdicionStudio.checkpoint(historyStack,project,id,d)}
 function mapView(){
  const xs=project.nodes.map(n=>n.x),ys=project.nodes.map(n=>n.y)
  const x=n=>48+(n.x-Math.min(...xs))*78,y=n=>48+(Math.max(...ys)-n.y)*78
@@ -160,8 +155,7 @@ function choose(i){
  $('edge').hidden=!next;$('edge').textContent=connected(next)?'Desconectar camino':'Conectar camino'
  $('edge').onclick=()=>{
  checkpoint()
- if(connected(next))project.links=project.links.filter(pair=>!(pair.includes(id)&&pair.includes(next.id)))
- else project.links.push([id,next.id])
+ EdicionStudio.alternarCamino(project,id,next.id)
  $('link').close();render()
  }
  $('go').onclick=()=>{
@@ -184,48 +178,34 @@ async function attach(file,direction){
  if(!file||tour)return
  const original=project,source=id,heading=d
  try{
- if(!/^image\/(jpeg|png|webp|avif)$/.test(file.type))throw Error()
+ if(!EdicionStudio.tipoImagenValido(file.type))throw Error()
  const url=await read(file),img=new Image();img.src=url;await img.decode()
  if(original!==project||source!==id||heading!==d||tour||direction!==null&&adjacent(direction))return
- if(img.naturalWidth<=img.naturalHeight){
+ const aviso=EdicionStudio.avisoOrientacion(img.naturalWidth,img.naturalHeight)
+ if(aviso){
   $('status').classList.add('warning')
-  $('status').textContent='Foto '+(img.naturalWidth===img.naturalHeight?'cuadrada':'vertical')+' ('+img.naturalWidth+' × '+img.naturalHeight+'). Repite la toma con el móvil en horizontal. Consulta la guía de captura.'
+  $('status').textContent=aviso
   $('guide').open=true
   $('status').scrollIntoView({block:'nearest'})
   return
  }
  checkpoint()
- if(direction!==null){
- const key=Math.max(...project.nodes.map(n=>n.id))+1,[dx,dy]=delta[direction]
- project.nodes.push({id:key,name:'Posición '+key,x:node().x+dx,y:node().y+dy,images:{}})
- project.links.push([id,key]);id=key;d=direction
- }
- node().images[d]=url;render('Vista añadida. Guarda el proyecto para conservar los cambios.')
+ const resultado=EdicionStudio.adjuntarImagen(project,{id,d},direction,url)
+ id=resultado.id;d=resultado.d;render(resultado.mensaje)
  }catch{$('status').textContent='Elige una imagen JPG, PNG, WebP o AVIF válida.'}
 }
 $('file').onchange=()=>attach($('file').files[0],pending)
 $('stage').ondragover=e=>e.preventDefault()
 $('stage').ondrop=e=>{e.preventDefault();attach(e.dataTransfer.files[0],null)}
 function move(key){
- const offset={ArrowUp:0,ArrowDown:2,q:3,e:1}[key]
+ const resultado=EdicionStudio.navegar(project,{id,d},key)
+ if(!resultado)return
+ if(!resultado.ok)return render(resultado.mensaje)
+ id=resultado.id;d=resultado.d;render()
  const turning=key==='ArrowLeft'||key==='ArrowRight'
- if(!turning&&offset===undefined)return
- let heading=d
- if(turning){
-  const deltaGiro=key==='ArrowLeft'?3:1
-  heading=(d+deltaGiro)%4
-  if(project.vistasParciales){
-   while(heading!==d && !node().images[heading])heading=(heading+deltaGiro)%4
-   if(heading===d)return render('Esta posición tiene una sola vista.')
-  }
- }
- const target=turning?node():adjacent((d+offset)%4)
- if(!turning&&!connected(target))return render('Camino cerrado.')
- if(!target.images[heading])return render('Falta la vista '+labels[heading]+' de '+target.name+'.')
- id=target.id;d=heading;render()
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)$('photo').animate([{opacity:.55,transform:turning?'translateX('+(key==='ArrowLeft'?'-':'')+'5%)':key==='ArrowUp'?'scale(.95)':key==='ArrowDown'?'scale(1.05)':'none'},{opacity:1,transform:'none'}],{duration:150})
 }
-document.onkeydown=e=>{if(tour&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','q','e'].includes(e.key)){e.preventDefault();move(e.key)}}
+document.onkeydown=e=>{if(tour&&EdicionStudio.TECLAS_RECORRIDO.includes(e.key)){e.preventDefault();move(e.key)}}
 $('preview').onclick=()=>{
  if(!tour){
  const start=project.start
@@ -234,18 +214,21 @@ $('preview').onclick=()=>{
  }else{id=origin.id;d=origin.d}
  tour=!tour;render()
 }
-$('start').onclick=()=>{checkpoint();project.start={id,d};render()}
+$('start').onclick=()=>{checkpoint();EdicionStudio.fijarInicio(project,id,d);render()}
 $('remove').onclick=()=>{
- if(id===project.start.id||!confirm('¿Eliminar esta posición, sus fotos y sus caminos?'))return
- checkpoint();project.nodes=project.nodes.filter(n=>n.id!==id);project.links=project.links.filter(pair=>!pair.includes(id));id=project.start.id;d=project.start.d;render()
+ if(!EdicionStudio.puedeEliminar(project,id)||!confirm('¿Eliminar esta posición, sus fotos y sus caminos?'))return
+ checkpoint()
+ const inicio=EdicionStudio.eliminarPosicion(project,id)
+ if(!inicio)return
+ id=inicio.id;d=inicio.d;render()
 }
 $('undo').onclick=()=>{
- const prev=historyStack.pop();if(!prev)return
- project={...prev.project,nodes:prev.nodes};id=prev.id;d=prev.d;dirty=true;render()
+ const prev=EdicionStudio.deshacer(historyStack);if(!prev)return
+ project=prev.proyecto;id=prev.id;d=prev.d;dirty=true;render()
 }
 for(const field of ['title','name'])$(field).onchange=()=>{
  const value=$(field).value.trim()
- if(value){checkpoint();(field==='title'?project:node())[field]=value}
+ if(value){checkpoint();EdicionStudio.renombrar(project,field,id,value)}
  render()
 }
 $('save').onclick=()=>{
@@ -307,8 +290,11 @@ $('exportar').onclick=async()=>{
    }
   }
   if(JSON.stringify(actualizarRevision())!==revision)return render('El mapa ha cambiado. Vuelve a exportar.')
+  let validado
+  try{validado=ExportarStudio.validarEscenario(JSON.parse(revision))}
+  catch(error){render(error instanceof Error&&error.message?error.message:'No se pudo validar el escenario.');return}
   const enlace=document.createElement('a')
-  enlace.href=URL.createObjectURL(new Blob([revision],{type:'application/json'}))
+  enlace.href=URL.createObjectURL(new Blob([JSON.stringify(validado)],{type:'application/json'}))
   enlace.download='escenario.json'
   enlace.click()
   setTimeout(()=>URL.revokeObjectURL(enlace.href),30000)
@@ -319,7 +305,8 @@ $('exportar').onclick=async()=>{
 }
 function load(p){
  if(dirty&&!confirm('¿Descartar los cambios sin guardar?'))return
- project=p;id=p.start.id;d=p.start.d;dirty=false;historyStack=[];render()
+ const carga=EdicionStudio.cargar(p)
+ project=carga.proyecto;id=carga.id;d=carga.d;dirty=carga.dirty;historyStack=carga.historyStack;render()
 }
 $('reset').onclick=()=>load(ProyectoStudio.inicial())
 $('open').onclick=()=>{$('json').value='';$('json').click()}
