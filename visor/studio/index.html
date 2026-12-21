@@ -50,12 +50,12 @@ summary{cursor:pointer;color:#a2eccb;font-weight:600}
 <p>Compara los dos bordes verdes. Busca el mismo objeto en ambas fotos. Si falta en una, revisa la esquina desde el punto de captura.</p>
 <div id="pair"></div><div class="row spread"><button id="prevPair">← Anterior</button><output id="count"></output><button id="nextPair">Siguiente →</button></div></dialog>
 <dialog id="link"><h2 id="destination"></h2><p id="detail"></p><button id="go" class="primary"></button><button id="edge"></button><button id="cancel">Cancelar</button></dialog></main>
+<script src="proyecto.js"></script>
 <script src="exportar.js"></script>
 <script>
 const $=id=>document.getElementById(id)
 const labels=['Norte','Este','Sur','Oeste'], letters=['N','E','S','O'], delta=[[0,1],[1,0],[0,-1],[-1,0]]
-const initial=()=>({format:'invisible-studio/0.1',title:'Mi primer mapa',start:{id:1,d:0},nodes:[{id:1,name:'Entrada',x:0,y:0,images:{}}],links:[]})
-let project=initial(), id=1,d=0,tour=false,dirty=false,historyStack=[],pending,origin
+let project=ProyectoStudio.inicial(), id=1,d=0,tour=false,dirty=false,historyStack=[],pending,origin
 const node=(key=id)=>project.nodes.find(n=>n.id===key)
 function adjacent(direction){
  const [x,y]=delta[direction]
@@ -251,7 +251,7 @@ for(const field of ['title','name'])$(field).onchange=()=>{
 $('save').onclick=()=>{
  try{
  const a=document.createElement('a')
- a.href=URL.createObjectURL(new Blob([JSON.stringify(project)],{type:'application/json'}))
+ a.href=URL.createObjectURL(new Blob([ProyectoStudio.serializar(project)],{type:'application/json'}))
  a.download=(project.title||'mapa')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
  dirty=false;$('status').textContent='Descarga solicitada · JSON con imágenes incluidas.'
  }catch{render('El proyecto excede la memoria disponible. Reduce el tamaño de las imágenes.')}
@@ -261,23 +261,6 @@ $('parciales').onchange=()=>{
  project.vistasParciales=$('parciales').checked
  render()
 }
-function valid(p){
- if(p.vistasParciales!==undefined && typeof p.vistasParciales!=='boolean')return false
- if(p.format!=='invisible-studio/0.1'||typeof p.title!=='string'||!Array.isArray(p.nodes)||!Array.isArray(p.links)||!p.nodes.length)return false
- const ids=new Map(),cells=new Set()
- for(const n of p.nodes){
- const cell=n.x+','+n.y
- if(!Number.isSafeInteger(n.id)||n.id<1||ids.has(n.id)||cells.has(cell)||typeof n.name!=='string'||![n.x,n.y].every(Number.isSafeInteger)||!n.images||typeof n.images!=='object'||Array.isArray(n.images))return false
- if(!Object.entries(n.images).every(([k,v])=>/^[0123]$/.test(k)&&typeof v==='string'&&/^data:image\/(jpeg|png|webp|avif);base64,[A-Za-z0-9+/]+=*$/.test(v)))return false
- ids.set(n.id,n);cells.add(cell)
- }
- return ids.has(p.start.id)&&[0,1,2,3].includes(p.start.d)&&p.links.every(pair=>{
- if(!Array.isArray(pair)||pair.length!==2)return false
- const [a,b]=pair.map(k=>ids.get(k))
- return a&&b&&Math.abs(a.x-b.x)+Math.abs(a.y-b.y)===1
- })
-}
-
 function actualizarRevision(){
  const panel = $('pendientes')
  panel.replaceChildren()
@@ -338,11 +321,16 @@ function load(p){
  if(dirty&&!confirm('¿Descartar los cambios sin guardar?'))return
  project=p;id=p.start.id;d=p.start.d;dirty=false;historyStack=[];render()
 }
-$('reset').onclick=()=>load(initial())
+$('reset').onclick=()=>load(ProyectoStudio.inicial())
 $('open').onclick=()=>{$('json').value='';$('json').click()}
 $('json').onchange=async()=>{
- try{const p=JSON.parse(await $('json').files[0].text());if(!valid(p))throw Error();load(p)}
- catch{render('El archivo no es un proyecto válido de Studio 0.1.')}
+ const archivo=$('json').files[0]
+ if(!archivo)return
+ let texto
+ try{texto=await archivo.text()}
+ catch{render('No se pudo leer el archivo. Elige un borrador de Studio (.json).');return}
+ try{load(ProyectoStudio.leer(texto))}
+ catch(error){render(error instanceof Error&&error.message?error.message:'El archivo no es un borrador válido de Studio 0.1.')}
 }
 window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=true}}
 const miniaturas = new Map()
