@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import { createHash } from "node:crypto";
+import { spawn } from "node:child_process";
 import { mkdtemp, mkdir, writeFile, symlink, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -179,4 +180,31 @@ test("El host por defecto es 127.0.0.1 y VISOR_HOST lo sobrescribe sin escuchar 
     if (anterior === undefined) delete process.env.VISOR_HOST;
     else process.env.VISOR_HOST = anterior;
   }
+});
+
+test("El hash de la CSP usa los saltos de línea que normaliza el navegador (CRLF → LF)", async t => {
+  const { base, root } = await crearFixture();
+  t.after(() => rm(base, { recursive: true, force: true }));
+  const server = await conServidor(t, root);
+  await writeFile(path.join(root, "studio", "index.html"), '<script>\r\nconsole.log("crlf")\r\n</script>');
+  const hash = createHash("sha256").update('\nconsole.log("crlf")\n', "utf8").digest("base64");
+  const res = await pedir(server, "/studio/index.html");
+  assertCabeceras(res.headers, CSP_BASE.replace("script-src 'self'", "script-src 'self' 'sha256-" + hash + "'"));
+});
+
+test("Al arrancar conserva el aviso «Visor HTTP activo en el puerto» con el puerto real", async t => {
+  const proceso = spawn(process.execPath, [new URL("../servir-visor.mjs", import.meta.url).pathname], {
+    env: { ...process.env, VISOR_PORT: "0", VISOR_HOST: "127.0.0.1" }, stdio: ["ignore", "pipe", "inherit"]
+  });
+  t.after(() => proceso.kill());
+  const linea = await new Promise((resolve, reject) => {
+    let salida = "";
+    proceso.stdout.on("data", chunk => {
+      salida += chunk;
+      if (salida.includes("\n")) resolve(salida.split("\n")[0]);
+    });
+    proceso.once("exit", codigo => reject(new Error("El servidor terminó con " + codigo)));
+  });
+  const [, puerto] = linea.match(/^Visor HTTP activo en el puerto (\d+)$/) ?? [];
+  assert.ok(Number(puerto) > 0, linea);
 });

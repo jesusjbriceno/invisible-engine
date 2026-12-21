@@ -33,7 +33,8 @@ function cabecerasSeguridad(csp) {
 function hashesScriptsInline(html) {
   const hashes = [];
   const re = /<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi;
-  for (const match of html.matchAll(re)) {
+  // El navegador normaliza CRLF y CR a LF antes de calcular el hash.
+  for (const match of html.replace(/\r\n?/g, "\n").matchAll(re)) {
     if (/\bsrc\s*=/i.test(match[1]) || !match[2]) continue;
     const digest = createHash("sha256").update(match[2], "utf8").digest("base64");
     hashes.push(`'sha256-${digest}'`);
@@ -99,6 +100,8 @@ if (esModuloPrincipal()) {
   const config = resolverConfiguracion();
   const server = crearServidor(config);
   server.listen(config.port, config.host, () => {
-    console.log(`Visor HTTP activo en http://${config.host}:${config.port}`);
+    const { address, port } = server.address();
+    console.log("Visor HTTP activo en el puerto", port);
+    console.log("Dirección de escucha:", address);
   });
 }
