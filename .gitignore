@@ -3,3 +3,13 @@ node_modules/
 .env*
 *.privado.*
 *.zip
+
+# Fotografías y paquetes con imágenes embebidas: mantener fuera del repositorio
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.avif
+laboratorio/05-fotos/recorrido-fotografico.html
+laboratorio/06-bifurcacion/bifurcacion.html
+laboratorio/07-bucle/bucle.html

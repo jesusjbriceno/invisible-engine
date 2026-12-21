@@ -1,0 +1,8 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Giros · Invisible Engine</title><style>ESTILOS
+.buttons{display:grid;grid-template-columns:repeat(3,1fr)}button{min-height:44px}@media(max-width:600px){.buttons{width:100%}button{padding:.4rem;font-size:.92rem}}
+</style><header><strong>Invisible Engine</strong><span>Laboratorio / 03</span></header><main><h1>Giros en la sala</h1>
+<section class="visor" aria-label="Vista de la sala"><img id="base" src="IMAGEN_INICIAL" alt="Vista desde la entrada hacia el norte"><img id="overlay" hidden alt=""></section>
+<div class="nav"><div aria-live="polite"><strong id="estado">Entrada · Norte</strong><small id="pos"></small></div><div class="buttons">
+<button data-key="q">Q · Paso izq.</button><button data-key="ArrowUp">↑ Avanzar</button><button data-key="e">E · Paso der.</button>
+<button data-key="ArrowLeft">← Girar</button><button data-key="ArrowDown">↓ Retroceder</button><button data-key="ArrowRight">Girar →</button></div></div>
+<section class="ajustes"><label>Transición de giro<select id="modo"><option value="sweep">Barrido horizontal</option><option value="mid">Vista intermedia a 45°</option></select></label><label>Duración del giro <output id="ms">150 ms</output><input id="dur" type="range" min="100" max="1200" step="50" value="150"></label></section></main><script>PROGRAMA</script></html>

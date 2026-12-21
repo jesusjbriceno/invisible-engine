@@ -1,0 +1,59 @@
+{
+  "version": 1,
+  "titulo": "Recorrido fotográfico",
+  "inicio": {
+    "nodo": "entrada",
+    "rumbo": 0
+  },
+  "nodos": {
+    "entrada": {
+      "nombre": "Entrada",
+      "xy": [
+        0,
+        0
+      ],
+      "salidas": {
+        "0": "esquina"
+      },
+      "vistas": {
+        "0": "vistas/entrada-0.jpg",
+        "90": "vistas/entrada-90.jpg",
+        "180": "vistas/entrada-180.jpg",
+        "270": "vistas/entrada-270.jpg"
+      }
+    },
+    "esquina": {
+      "nombre": "Esquina",
+      "xy": [
+        0,
+        1
+      ],
+      "salidas": {
+        "90": "destino",
+        "180": "entrada"
+      },
+      "vistas": {
+        "0": "vistas/esquina-0.jpg",
+        "90": "vistas/esquina-90.jpg",
+        "180": "vistas/esquina-180.jpg",
+        "270": "vistas/esquina-270.jpg"
+      }
+    },
+    "destino": {
+      "nombre": "Destino",
+      "xy": [
+        1,
+        1
+      ],
+      "salidas": {
+        "270": "esquina"
+      },
+      "vistas": {
+        "0": "vistas/destino-0.jpg",
+        "90": "vistas/destino-90.jpg",
+        "180": "vistas/destino-180.jpg",
+        "270": "vistas/destino-270.jpg"
+      }
+    }
+  }
+}
