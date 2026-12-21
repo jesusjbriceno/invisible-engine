@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "titulo": "Sala de prueba",
+  "inicio": {
+    "nodo": "constructor",
+    "rumbo": 0
+  },
+  "nodos": {
+    "constructor": {
+      "nombre": "R",
+      "xy": [
+        0,
+        0
+      ],
+      "salidas": {},
+      "vistas": {
+        "0": "vistas/r-0.svg",
+        "90": "vistas/r-90.svg",
+        "180": "vistas/r-180.svg",
+        "270": "vistas/r-270.svg"
+      }
+    }
+  },
+  "cartelas": [
+    {
+      "vista": {
+        "nodo": "a",
+        "rumbo": 0
+      },
+      "rect": [
+        0.1,
+        0.1,
+        0.2,
+        0.2
+      ],
+      "titulo": "Cartela",
+      "texto": "Texto de prueba"
+    }
+  ]
+}
