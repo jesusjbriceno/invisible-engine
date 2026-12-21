@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "titulo": "Patio de la bifurcación",
+  "inicio": {
+    "nodo": "entrada",
+    "rumbo": 0
+  },
+  "nodos": {
+    "entrada": {
+      "nombre": "Entrada",
+      "xy": [
+        0,
+        0
+      ],
+      "salidas": {
+        "0": "esquina"
+      },
+      "vistas": {
+        "0": "../05-fotos/vistas/entrada-0.jpg",
+        "90": "../05-fotos/vistas/entrada-90.jpg",
+        "180": "../05-fotos/vistas/entrada-180.jpg",
+        "270": "../05-fotos/vistas/entrada-270.jpg"
+      }
+    },
+    "esquina": {
+      "nombre": "Cruce",
+      "xy": [
+        0,
+        1
+      ],
+      "salidas": {
+        "90": "destino",
+        "180": "entrada",
+        "270": "banco"
+      },
+      "vistas": {
+        "0": "../05-fotos/vistas/esquina-0.jpg",
+        "90": "../05-fotos/vistas/esquina-90.jpg",
+        "180": "../05-fotos/vistas/esquina-180.jpg",
+        "270": "../05-fotos/vistas/esquina-270.jpg"
+      }
+    },
+    "destino": {
+      "nombre": "Limonero",
+      "xy": [
+        1,
+        1
+      ],
+      "salidas": {
+        "270": "esquina"
+      },
+      "vistas": {
+        "0": "../05-fotos/vistas/destino-0.jpg",
+        "90": "../05-fotos/vistas/destino-90.jpg",
+        "180": "../05-fotos/vistas/destino-180.jpg",
+        "270": "../05-fotos/vistas/destino-270.jpg"
+      }
+    },
+    "banco": {
+      "nombre": "Banco",
+      "xy": [
+        -1,
+        1
+      ],
+      "salidas": {
+        "90": "esquina"
+      },
+      "vistas": {
+        "0": "vistas/banco-0.jpg",
+        "90": "vistas/banco-90.jpg",
+        "180": "vistas/banco-180.jpg",
+        "270": "vistas/banco-270.jpg"
+      }
+    }
+  }
+}

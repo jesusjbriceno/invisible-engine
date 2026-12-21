@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "titulo": "La vuelta por la pérgola",
+  "inicio": {
+    "nodo": "entrada",
+    "rumbo": 0
+  },
+  "nodos": {
+    "entrada": {
+      "nombre": "Entrada",
+      "xy": [
+        0,
+        0
+      ],
+      "salidas": {
+        "0": "esquina"
+      },
+      "vistas": {
+        "0": "../05-fotos/vistas/entrada-0.jpg",
+        "90": "../05-fotos/vistas/entrada-90.jpg",
+        "180": "../05-fotos/vistas/entrada-180.jpg",
+        "270": "../05-fotos/vistas/entrada-270.jpg"
+      }
+    },
+    "esquina": {
+      "nombre": "Cruce",
+      "xy": [
+        0,
+        1
+      ],
+      "salidas": {
+        "90": "destino",
+        "180": "entrada",
+        "270": "banco"
+      },
+      "vistas": {
+        "0": "../05-fotos/vistas/esquina-0.jpg",
+        "90": "../05-fotos/vistas/esquina-90.jpg",
+        "180": "../05-fotos/vistas/esquina-180.jpg",
+        "270": "../05-fotos/vistas/esquina-270.jpg"
+      }
+    },
+    "destino": {
+      "nombre": "Limonero",
+      "xy": [
+        1,
+        1
+      ],
+      "salidas": {
+        "0": "tinaja",
+        "270": "esquina"
+      },
+      "vistas": {
+        "0": "vistas/destino-0.jpg",
+        "90": "../05-fotos/vistas/destino-90.jpg",
+        "180": "../05-fotos/vistas/destino-180.jpg",
+        "270": "../05-fotos/vistas/destino-270.jpg"
+      }
+    },
+    "banco": {
+      "nombre": "Banco",
+      "xy": [
+        -1,
+        1
+      ],
+      "salidas": {
+        "0": "jazmin",
+        "90": "esquina"
+      },
+      "vistas": {
+        "0": "vistas/banco-0.jpg",
+        "90": "../06-bifurcacion/vistas/banco-90.jpg",
+        "180": "../06-bifurcacion/vistas/banco-180.jpg",
+        "270": "../06-bifurcacion/vistas/banco-270.jpg"
+      }
+    },
+    "jazmin": {
+      "nombre": "Jazmín",
+      "xy": [
+        -1,
+        2
+      ],
+      "salidas": {
+        "90": "tinaja",
+        "180": "banco"
+      },
+      "vistas": {
+        "0": "vistas/jazmin-0.jpg",
+        "90": "vistas/jazmin-90.jpg",
+        "180": "vistas/jazmin-180.jpg",
+        "270": "vistas/jazmin-270.jpg"
+      }
+    },
+    "tinaja": {
+      "nombre": "Tinaja",
+      "xy": [
+        1,
+        2
+      ],
+      "salidas": {
+        "180": "destino",
+        "270": "jazmin"
+      },
+      "vistas": {
+        "0": "vistas/tinaja-0.jpg",
+        "90": "vistas/tinaja-90.jpg",
+        "180": "vistas/tinaja-180.jpg",
+        "270": "vistas/tinaja-270.jpg"
+      }
+    }
+  }
+}
