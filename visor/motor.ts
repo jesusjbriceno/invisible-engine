@@ -122,13 +122,21 @@ export function preparar(e: Escenario, base: string, opciones: { origenes?: stri
   const extra = opciones?.origenes ?? [];
   if (!Array.isArray(extra)) throw new Error("Campo origenes inválido");
   for (const origen of extra) {
-    if (typeof origen !== "string") continue;
-    try {
-      const u = new URL(origen);
-      origenes.add(u.origin === "null" ? u.protocol : u.origin);
-    } catch {
-      origenes.add(origen);
+    if (typeof origen !== "string") throw new Error("Campo origenes inválido");
+    if (origen === "file:") {
+      origenes.add("file:");
+      continue;
     }
+    let u: URL;
+    try {
+      u = new URL(origen);
+    } catch {
+      throw new Error("Campo origenes inválido");
+    }
+    if ((u.protocol !== "http:" && u.protocol !== "https:") || u.href !== u.origin + "/") {
+      throw new Error("Campo origenes inválido");
+    }
+    origenes.add(u.origin);
   }
 
   const vistasParciales = m.vistasParciales === true;

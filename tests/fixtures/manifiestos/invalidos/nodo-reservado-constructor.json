@@ -20,21 +20,5 @@
         "270": "vistas/r-270.svg"
       }
     }
-  },
-  "cartelas": [
-    {
-      "vista": {
-        "nodo": "a",
-        "rumbo": 0
-      },
-      "rect": [
-        0.1,
-        0.1,
-        0.2,
-        0.2
-      ],
-      "titulo": "Cartela",
-      "texto": "Texto de prueba"
-    }
-  ]
+  }
 }

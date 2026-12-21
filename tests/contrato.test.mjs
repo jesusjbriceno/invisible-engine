@@ -224,6 +224,35 @@ test("S4 · origenes amplía los orígenes permitidos", () => {
   f.nodos.a.vistas[90] = ruta;
   lanzaError(() => preparar(f, BASE, { origenes: [] }), "URL no permitida en vistas: a/90");
 });
+test("S4 · origenes rechaza entradas que no son orígenes http(s) o file:", () => {
+  for (const origenes of ["x", [1], ["no es url"]]) {
+    const e = completo();
+    lanzaError(() => preparar(e, BASE, { origenes }), "Campo origenes inválido");
+  }
+  const f = completo();
+  f.nodos.a.vistas[90] = "https://cdn.example/vista.jpg";
+  assert.doesNotThrow(() => preparar(f, BASE, { origenes: ["https://cdn.example"] }));
+  const g = completo();
+  g.nodos.a.vistas[90] = "file:///tmp/a.jpg";
+  assert.doesNotThrow(() => preparar(g, BASE, { origenes: ["file:"] }));
+});
+test("S4 · base con puerto rechaza otros orígenes y data no imagen y admite ruta relativa", () => {
+  const base = "http://localhost:8174/escenario.json";
+  for (const ruta of [
+    "http://localhost:9999/x.jpg",
+    "https://localhost:8174/x.jpg",
+    "data:image/gif;base64,AAAA",
+    "data:image/jpegx;base64,AAAA"
+  ]) {
+    const e = completo();
+    e.nodos.a.vistas[90] = ruta;
+    lanzaError(() => preparar(e, base), "URL no permitida en vistas: a/90");
+  }
+  const ok = completo();
+  ok.nodos.a.vistas[90] = "../../a.jpg";
+  assert.doesNotThrow(() => preparar(ok, base));
+  assert.equal(ok.nodos.a.vistas[90], "http://localhost:8174/a.jpg");
+});
 test("S4 · origenes acepta orígenes adicionales normalizados", () => {
   const ruta = "https://cdn.example/vista.jpg";
   const f = completo();
@@ -265,6 +294,26 @@ test("S5 · constantes exportadas y límites aplicados", () => {
   lanzaError(() => preparar(intermedia, BASE), "URL data: demasiado larga en intermedias: a/45");
 });
 
+test("S6 · rutaEscenarioPermitida rechaza credenciales y data JSON; cadena vacía es la página", () => {
+  const permitida = motor.rutaEscenarioPermitida;
+  const pagina = "http://localhost:8174/index.html";
+  for (const ruta of ["http://localhost:8174@evil.com/x.json", "data:application/json,{}"]) {
+    assert.equal(permitida(ruta, pagina), false, ruta);
+  }
+  // La cadena vacía se resuelve a la propia página (mismo origen), por lo que se permite.
+  assert.equal(permitida("", pagina), true);
+});
+test("S5 · data:image/jpeg admite 12 y 16 millones de caracteres y rechaza uno más", () => {
+  const cabecera = "data:image/jpeg;base64,";
+  for (const total of [12_000_000, 16_000_000]) {
+    const e = completo();
+    e.nodos.a.vistas[90] = cabecera + "A".repeat(total - cabecera.length);
+    assert.doesNotThrow(() => preparar(e, BASE), "debe admitir " + total);
+  }
+  const exceso = completo();
+  exceso.nodos.a.vistas[90] = cabecera + "A".repeat(16_000_001 - cabecera.length);
+  lanzaError(() => preparar(exceso, BASE), "URL data: demasiado larga en vistas: a/90");
+});
 test("S6 · rutaEscenarioPermitida acepta el mismo origen y rechaza el externo", () => {
   const permitida = motor.rutaEscenarioPermitida;
   assert.equal(typeof permitida, "function");
@@ -324,6 +373,21 @@ test("S7 · manifiestos inválidos versionados con mensaje exacto", () => {
   }
 });
 
+test("S1 · todos los manifiestos inválidos lanzan Error nativo", () => {
+  const dir = new URL("./fixtures/manifiestos/invalidos/", import.meta.url);
+  const nombres = readdirSync(dir).filter(n => n.endsWith(".json") && n !== "esperado.json").sort();
+  for (const nombre of nombres) {
+    const e = JSON.parse(readFileSync(new URL(nombre, dir), "utf8"));
+    let capturado;
+    try {
+      preparar(e, BASE);
+    } catch (error) {
+      capturado = error;
+    }
+    assert.ok(capturado, nombre + " debe lanzar un Error");
+    assert.equal(capturado.constructor, Error, nombre);
+  }
+});
 test("S7 · documentación, enlaces y registro de cambios", () => {
   const doc = readFileSync(new URL("../docs/contrato-v1.md", import.meta.url), "utf8").toLowerCase();
   for (const termino of [

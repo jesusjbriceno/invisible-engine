@@ -87,6 +87,8 @@ Los límites dejan holgura para visitas de cientos de posiciones y para fotos de
 `preparar` lanza siempre un `Error` con un mensaje en español que nombra el campo o la regla incumplida; nunca debe escapar un `TypeError` ni otra excepción nativa ante un manifiesto mal formado. Algunos ejemplos de mensajes:
 
 - `Manifiesto inválido: debe ser un objeto`
+- `Base inválida`
+- `Campo origenes inválido`
 - `Campo nodos inválido`
 - `Campo vistas inválido: <nodo>`
 - `Campo xy inválido: <nodo>`
