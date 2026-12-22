@@ -13,7 +13,7 @@ Revisión del 22 de diciembre de 2026. Los números identifican áreas de trabaj
 | 06 · Desarrollo del motor | TypeScript con JavaScript generado, [pruebas](tests) y [CI](.github/workflows/ci.yml). SDK pendiente. | Probar una API mínima desde una página externa que cargue un escenario, envíe acciones y lea la pose. |
 | 07 · Generación de recursos | Fotos horizontales y [preparación de pilotos](scripts/preparar-pilotos.mjs). | Documentar captura, ángulos muertos y oclusiones. Generar un recorrido a partir de un archivo de Blender, sin IA, y comprobarlo en el visor. Detalle en [Captura desde Blender](#captura-desde-blender). |
 | 08 · Invisible Engine Studio | [Editor](visor/studio/index.html), borradores, diagnóstico y [exportación v1](visor/studio/exportar.js) con imágenes incluidas. | Permitir ajustar distancias. Ofrecer dos [modalidades de exportación](#modalidades-de-exportación): portable y producción. Recorrer escenas de Blender y elegir capturas. |
-| 09 · Integraciones y publicación | README bilingüe, contribución y registro de cambios. [Licencia](README.md#licencia) Apache 2.0. Primera versión, [0.1.0](CHANGELOG.md), solo como código fuente. | Distribuir una [aplicación de escritorio](#aplicación-de-escritorio) con instalador. Validar un consumidor independiente, completar seguridad y conducta. |
+| 09 · Integraciones y publicación | README bilingüe, contribución y registro de cambios. [Licencia](README.md#licencia) Apache 2.0. Versiones [0.1.0 y 0.2.0](CHANGELOG.md); la segunda publica Studio y el visor online. | Validar un consumidor independiente, completar seguridad y conducta. |
 
 ## Orden recomendado
 
@@ -25,8 +25,10 @@ Las próximas entregas, cada una con su propia PR a `develop`:
 
 1. Captura automática desde Blender por línea de comandos. Hecha.
 2. Controlador del visor sin DOM, caché de imágenes limitada y pruebas de navegador. Hecha.
-3. [Aplicación de escritorio](#aplicación-de-escritorio): prueba de viabilidad hecha. La aplicación con instalador espera a resolver la firma.
-4. Recorrido manual de escenas de Blender en Studio, sobre la aplicación de escritorio o, si se descarta, sobre el servidor actual.
+3. [Publicar el visor y Studio online](#studio-online). Hecho en la versión 0.2.0.
+4. Convertir Studio en una aplicación web instalable (PWA) con guardado automático del borrador.
+5. Permitir que Studio abra escenarios v1, incluidas las capturas de Blender.
+6. Complemento de Blender: primero la captura automática y después el recorrido manual.
 
 La exportación de producción se entregará por separado, todavía sin orden fijado.
 
@@ -39,26 +41,22 @@ La exportación de producción se entregará por separado, todavía sin orden fi
 
 Un navegador no puede leer archivos `.blend`, por lo que Blender debe estar instalado en el equipo y se ejecuta sin interfaz. La detección de posiciones usa solo la geometría de la escena, sin IA.
 
-1. **Captura automática.** Un comando recibe el `.blend`, el punto inicial, la distancia entre posiciones, la altura de cámara, el campo de visión y la resolución. Detecta las posiciones transitables y sus conexiones, y genera las imágenes y un manifiesto v1 con rutas externas.
-2. **Recorrido manual en Studio.** Avanzar y girar con una vista rápida, elegir qué capturar y lanzar la captura final. Requiere la aplicación de escritorio o, si se descarta, el servidor local.
+1. **Captura automática.** Un comando recibe el `.blend`, el punto inicial, la distancia entre posiciones, la altura de cámara, el campo de visión y la resolución. Detecta las posiciones transitables y sus conexiones, y genera las imágenes y un manifiesto v1 con rutas externas. Hecha.
+2. **Complemento de Blender.** La misma captura desde un panel de Blender, sin Node ni línea de comandos. Después, el recorrido manual: avanzar y girar en la vista de Blender, elegir qué capturar y lanzar la captura final. El resultado se abre en Studio.
 3. **Ayuda opcional con IA**, sin fecha. Una API compatible con OpenAI podría proponer nombres, cartelas o rutas. No será necesaria para capturar.
 
 Límites iniciales: una sola planta, movimientos en los cuatro rumbos cardinales, sin escaleras ni rampas, y scripts incluidos en el `.blend` desactivados.
 
-## Aplicación de escritorio
+## Studio online
 
-Hoy hacen falta Node y la línea de comandos para usar Studio con el servidor local y para capturar desde Blender. Una aplicación instalable evita ambas cosas. Cada parte usa el lenguaje que le conviene:
+Studio y el visor son páginas estáticas: se pueden usar desde una dirección web, sin instalar nada ni depender del sistema operativo. Las fotos se procesan en el navegador y no se envían a ningún servidor.
 
-| Parte | Lenguaje | Motivo |
-| --- | --- | --- |
-| Aplicación e instalador | Rust, con [Tauri](https://tauri.app/) como primera opción | Sirve los archivos locales, localiza y lanza Blender y se distribuye sin Node. |
-| Visor y Studio | TypeScript | Se ejecutan en el navegador. El visor debe poder publicarse en cualquier web y Studio seguir abriéndose como archivo local. |
-| Captura | Python | Es el lenguaje de scripts de Blender. |
+1. **Publicación** en GitHub Pages, desde `main`, con una política de seguridad equivalente a la del servidor local.
+2. **PWA.** Instalable y utilizable sin conexión. Guarda el borrador en el dispositivo para no perderlo al cerrar la pestaña.
 
-1. **Prueba de viabilidad.** Una ventana que abra Studio y el visor sin modificarlos, y que lance una captura simulada de un `.blend` con Blender instalado. Hecha: funciona en la CI con un instalador de 1,6 MB, pero Windows puede bloquearla sin firma. Medidas y recomendación en [su documento](docs/viabilidad-escritorio.md).
-2. **Aplicación con instalador.** Requiere elegir la forma de firmar. Empezar por Windows. Conservar las protecciones actuales: acceso solo a las carpetas necesarias, sin shell y con los scripts del `.blend` desactivados.
+Studio debe seguir abriéndose como archivo local. El servidor y el comando de captura se mantienen para desarrollo y para quien prefiera la línea de comandos.
 
-Por decidir: firma del instalador, actualizaciones y cuándo cubrir macOS y Linux. Blender no se incluye: debe estar instalado. El servidor y el comando actuales se mantienen para desarrollo.
+La [aplicación de escritorio con Tauri](docs/viabilidad-escritorio.md) queda descartada: funcionaba, pero exige firmar un instalador y mantener una versión por sistema. Lo único que aportaba frente a la web, lanzar Blender, lo cubrirá el complemento.
 
 ## Coordinación entre desarrollo y pruebas visuales
 

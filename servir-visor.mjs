@@ -44,6 +44,11 @@ function hashesScriptsInline(html) {
   return hashes;
 }
 
+// Los scripts inline (Studio) se autorizan por hash del contenido.
+export function cspDeHtml(html) {
+  return construirCsp(hashesScriptsInline(html));
+}
+
 export function resolverConfiguracion({ root = ROOT_POR_DEFECTO, host, port, env = process.env } = {}) {
   return {
     root: path.resolve(root),
@@ -70,8 +75,7 @@ export function crearServidor({ root, host, port, env = process.env } = {}) {
       const info = await stat(real);
       if (!info.isFile()) throw Error();
       const data = await readFile(real);
-      // Los scripts inline (Studio) se autorizan por hash de los bytes servidos.
-      const csp = type === "text/html" ? construirCsp(hashesScriptsInline(data.toString("utf8"))) : cspDefecto;
+      const csp = type === "text/html" ? cspDeHtml(data.toString("utf8")) : cspDefecto;
       res.writeHead(200, {
         "Content-Type": BINARIOS.has(type) ? type : type + "; charset=utf-8",
         "Cache-Control": "no-store",

@@ -4,6 +4,10 @@
 
 Motor web experimental para visitar espacios con fotografías o renders. Cada posición conserva un rumbo. El grafo decide qué pasos están permitidos y el visor confirma el movimiento cuando termina la transición.
 
+## Usar online
+
+Sin instalar nada: [Studio](https://jesusjbriceno.github.io/invisible-engine/studio/), [sala original](https://jesusjbriceno.github.io/invisible-engine/) y [galería verde](https://jesusjbriceno.github.io/invisible-engine/?escenario=escenarios/galeria/escenario.json). Studio procesa las fotos en tu navegador y no las envía a ningún servidor. Guarda el borrador antes de cerrar la pestaña.
+
 ## Probar en local
 
 Descarga el código de una [versión publicada](https://github.com/jesusjbriceno/invisible-engine/releases) o clona el repositorio. Con Node.js 24 desde la raíz, y sin instalar dependencias, ejecuta `node servir-visor.mjs`. El servidor escucha en `127.0.0.1:8174` por defecto. Para probar desde la red local, ejecuta `VISOR_HOST=0.0.0.0 node servir-visor.mjs` solo en una red de confianza.
