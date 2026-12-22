@@ -1,0 +1,55 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { construirWeb } from "../scripts/construir-web.mjs";
+
+async function temporal(t) {
+  const base = await mkdtemp(path.join(os.tmpdir(), "web-"));
+  t.after(() => rm(base, { recursive: true, force: true }));
+  return base;
+}
+const listar = async dir => (await readdir(dir, { recursive: true, withFileTypes: true }))
+  .filter(e => e.isFile()).map(e => path.relative(dir, path.join(e.parentPath, e.name)).split(path.sep).join("/")).sort();
+
+test("la web incluye visor, Studio, ejemplos y licencias", async t => {
+  const destino = path.join(await temporal(t), "sitio");
+  await construirWeb({ destino });
+  const archivos = await listar(destino);
+  for (const esperado of ["index.html", "visor.js", "visor.css", "motor.js", "studio/index.html", "studio/edicion.js",
+    "escenarios/sala/escenario.json", "escenarios/galeria/vistas/umbral-0.svg", "LICENSE", "NOTICE"]) {
+    assert.ok(archivos.includes(esperado), esperado);
+  }
+  assert.deepEqual(archivos.filter(a => /\.(ts|mjs)$/.test(a) || a.startsWith("escenarios/local")), []);
+});
+
+test("la web no publica capturas locales, archivos privados ni fotografías", async t => {
+  const base = await temporal(t);
+  const origen = path.join(base, "visor"), destino = path.join(base, "sitio");
+  await mkdir(path.join(origen, "escenarios", "local", "casa"), { recursive: true });
+  for (const archivo of ["escenarios/local/casa/escenario.json", "borrador.privado.json", ".oculto.json", "foto.jpg", "motor.ts", "visor.js"]) {
+    await writeFile(path.join(origen, archivo), "{}");
+  }
+  await construirWeb({ origen, destino });
+  assert.deepEqual(await listar(destino), ["LICENSE", "NOTICE", "visor.js"]);
+});
+
+test("cada página lleva su política de seguridad y autoriza solo sus scripts", async t => {
+  const destino = path.join(await temporal(t), "sitio");
+  await construirWeb({ destino });
+  for (const pagina of ["index.html", "studio/index.html"]) {
+    const html = await readFile(path.join(destino, pagina), "utf8");
+    const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(html)?.[1];
+    assert.ok(csp, pagina);
+    assert.ok(html.indexOf(csp) < html.search(/<(script|link|style)\b/), "la política va antes que cualquier recurso");
+    assert.match(csp, /default-src 'none'.*connect-src 'self'.*form-action 'none'/);
+    assert.doesNotMatch(csp, /frame-ancestors/);
+    const scriptSrc = /script-src ([^;]+)/.exec(csp)[1];
+    assert.doesNotMatch(scriptSrc, /unsafe/);
+    const hashes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+      .map(m => `'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`);
+    assert.equal(scriptSrc, ["'self'", ...hashes].join(" "));
+  }
+});

@@ -2,6 +2,7 @@
 
 ## Sin publicar
 
+- Studio y el visor se publican en GitHub Pages desde `main`. `npm run construir:web` prepara la web en `_site/`, con la política de seguridad dentro de cada página.
 - Studio y el visor se ofrecerán online y como aplicación web instalable (PWA), sin instalador. Se retira la prueba de aplicación de escritorio (`escritorio/` y su flujo de CI), que sigue disponible en la versión 0.1.0. El motivo está en `docs/viabilidad-escritorio.md`.
 
 ## 0.1.0 - 2026-12-22
