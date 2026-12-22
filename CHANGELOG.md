@@ -2,6 +2,10 @@
 
 ## Sin publicar
 
+## 0.1.0 - 2026-12-22
+
+Primera versión publicada: visor, Studio y captura desde Blender, como código fuente. Requiere Node.js 24; no incluye la aplicación de escritorio. En las versiones 0.x puede haber cambios incompatibles, que se indicarán en este registro.
+
 - Con varias versiones de Blender instaladas, la captura elige la más reciente comparando todos los números de la versión (5.10 antes que 5.9). Antes solo comparaba el primero y podía elegir una anterior.
 
 - Licencia Apache 2.0 para el proyecto, con `NOTICE`. `blender/capturar.py` usa la API de Blender y se distribuye bajo GPL 3.0 o posterior. Los textos de ambas licencias se incluyen en la aplicación de escritorio.
