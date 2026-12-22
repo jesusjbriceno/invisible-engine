@@ -13,7 +13,7 @@ Revisión del 22 de diciembre de 2026. Los números identifican áreas de trabaj
 | 06 · Desarrollo del motor | TypeScript con JavaScript generado, [pruebas](tests) y [CI](.github/workflows/ci.yml). SDK pendiente. | Probar una API mínima desde una página externa que cargue un escenario, envíe acciones y lea la pose. |
 | 07 · Generación de recursos | Fotos horizontales y [preparación de pilotos](scripts/preparar-pilotos.mjs). | Documentar captura, ángulos muertos y oclusiones. Generar un recorrido a partir de un archivo de Blender, sin IA, y comprobarlo en el visor. Detalle en [Captura desde Blender](#captura-desde-blender). |
 | 08 · Invisible Engine Studio | [Editor](visor/studio/index.html), borradores, diagnóstico y [exportación v1](visor/studio/exportar.js) con imágenes incluidas. | Permitir ajustar distancias. Ofrecer dos [modalidades de exportación](#modalidades-de-exportación): portable y producción. Recorrer escenas de Blender y elegir capturas. |
-| 09 · Integraciones y publicación | README bilingüe, contribución y registro de cambios. Licencia pendiente. | Distribuir una [aplicación de escritorio](#aplicación-de-escritorio) con instalador. Validar un consumidor independiente, acordar licencia, completar seguridad y conducta y preparar la primera release SemVer. |
+| 09 · Integraciones y publicación | README bilingüe, contribución y registro de cambios. [Licencia](README.md#licencia) Apache 2.0. | Distribuir una [aplicación de escritorio](#aplicación-de-escritorio) con instalador. Validar un consumidor independiente, completar seguridad y conducta y preparar la primera release SemVer. |
 
 ## Orden recomendado
 
@@ -56,9 +56,9 @@ Hoy hacen falta Node y la línea de comandos para usar Studio con el servidor lo
 | Captura | Python | Es el lenguaje de scripts de Blender. |
 
 1. **Prueba de viabilidad.** Una ventana que abra Studio y el visor sin modificarlos, y que lance una captura simulada de un `.blend` con Blender instalado. Hecha: funciona en la CI con un instalador de 1,6 MB, pero Windows puede bloquearla sin firma. Medidas y recomendación en [su documento](docs/viabilidad-escritorio.md).
-2. **Aplicación con instalador.** Requiere elegir licencia y forma de firmar. Empezar por Windows. Conservar las protecciones actuales: acceso solo a las carpetas necesarias, sin shell y con los scripts del `.blend` desactivados.
+2. **Aplicación con instalador.** Requiere elegir la forma de firmar. Empezar por Windows. Conservar las protecciones actuales: acceso solo a las carpetas necesarias, sin shell y con los scripts del `.blend` desactivados.
 
-Por decidir: licencia y firma del instalador, actualizaciones y cuándo cubrir macOS y Linux. Blender no se incluye: debe estar instalado. El servidor y el comando actuales se mantienen para desarrollo.
+Por decidir: firma del instalador, actualizaciones y cuándo cubrir macOS y Linux. Blender no se incluye: debe estar instalado. El servidor y el comando actuales se mantienen para desarrollo.
 
 ## Coordinación entre desarrollo y pruebas visuales
 

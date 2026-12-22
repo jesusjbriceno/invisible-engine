@@ -55,11 +55,11 @@ El equipo de prueba tiene activo [Control inteligente de aplicaciones](https://l
 
 La [tienda de Microsoft](https://v2.tauri.app/distribute/microsoft-store/) no evita el problema: Tauri genera instaladores EXE y MSI, que también deben ir firmados. Con cualquier firma pueden aparecer avisos de SmartScreen hasta que la aplicación gane reputación.
 
-La opción gratuita depende de la licencia del proyecto, todavía pendiente.
+El proyecto ya tiene [licencia de código abierto](../README.md#licencia). Para la opción gratuita falta una primera versión publicada, y SignPath debe aceptar el proyecto.
 
 ## Siguiente paso
 
-1. Elegir la licencia y, con ella, la forma de firmar.
+1. Elegir la forma de firmar. Antes de publicar el instalador, incluir también los avisos de licencia de las bibliotecas de Rust que contiene.
 2. Firmar un ejecutable y abrirlo en un Windows con Control inteligente de aplicaciones activo.
 3. En ese equipo, medir el arranque y completar lo que falta por comprobar.
 4. Si funciona, desarrollar la aplicación con instalador y permitir cancelar una captura.

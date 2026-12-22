@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- Licencia Apache 2.0 para el proyecto, con `NOTICE`. `blender/capturar.py` usa la API de Blender y se distribuye bajo GPL 3.0 o posterior. Los textos de ambas licencias se incluyen en la aplicación de escritorio.
+
 - Prueba de viabilidad de la aplicación de escritorio en `escritorio/`, con Tauri: una ventana de Windows abre el visor y Studio sin modificarlos y lanza la captura simulada de un `.blend`. Un flujo de CI la compila, mide el instalador y el arranque y comprueba la ventana y la captura con Blender. Todavía no se distribuye, porque falta firmarla. Medidas y recomendación en `docs/viabilidad-escritorio.md`.
 
 - Controlador del visor sin DOM en `visor/controlador.ts`: posición, acciones, carga, reintento y precarga quedan separados de la interfaz, que solo pinta y anima. Sin cambios visuales. Documentado en `docs/controlador-visor.md`.

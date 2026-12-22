@@ -2,6 +2,7 @@
 name = "invisible-engine"
 version = "0.1.0"
 edition = "2021"
+license = "Apache-2.0"
 description = "Prueba de viabilidad de la aplicación de escritorio de Invisible Engine"
 build = "build.rs"
 
