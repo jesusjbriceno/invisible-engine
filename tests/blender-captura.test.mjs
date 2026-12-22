@@ -238,10 +238,10 @@ test("--ayuda imprime el uso con las opciones y sus valores por defecto", async 
   assert.ok(!existsSync(registro), "--ayuda no debe lanzar Blender");
 });
 
-test("Convierte las rutas para un Blender de Windows en WSL", async t => {
+test("Convierte las rutas para un Blender de Windows en WSL", { skip: process.platform !== "linux" && "WSL solo existe en Linux" }, async t => {
   const { base, falso, registro, blend } = await prepararCaso(t, "blender.exe", { wslpath: FALSO_WSLPATH });
   const salida = path.join(base, "salida");
-  const r = ejecutar({ FALSO_REGISTRO: registro, PATH: falso + path.delimiter + process.env.PATH },
+  const r = ejecutar({ WSL_DISTRO_NAME: "Ubuntu", FALSO_REGISTRO: registro, PATH: falso + path.delimiter + process.env.PATH },
     [blend, "--salida", salida]);
   assert.equal(r.status, 0, r.stdout + "\n" + r.stderr);
   const argv = lineas(registro)[0].argv.slice(1);
