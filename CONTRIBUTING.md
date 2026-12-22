@@ -21,3 +21,10 @@ Con Node 24 (`nvm use`) ejecuta una única orden antes de abrir la PR:
 ```bash
 npm run check
 ```
+
+Si cambias el visor, el servidor o la carga de Studio, ejecuta también las pruebas de navegador (la CI las ejecuta siempre). Usan Chromium mediante Playwright; la primera línea lo descarga y solo hace falta la primera vez o al actualizar Playwright:
+
+```bash
+npx playwright-core install chromium-headless-shell
+npm run test:navegador
+```
