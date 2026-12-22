@@ -13,7 +13,7 @@ Revisión del 22 de diciembre de 2026. Los números identifican áreas de trabaj
 | 06 · Desarrollo del motor | TypeScript con JavaScript generado, [pruebas](tests) y [CI](.github/workflows/ci.yml). SDK pendiente. | Probar una API mínima desde una página externa que cargue un escenario, envíe acciones y lea la pose. |
 | 07 · Generación de recursos | Fotos horizontales y [preparación de pilotos](scripts/preparar-pilotos.mjs). | Documentar captura, ángulos muertos y oclusiones. Generar un recorrido a partir de un archivo de Blender, sin IA, y comprobarlo en el visor. Detalle en [Captura desde Blender](#captura-desde-blender). |
 | 08 · Invisible Engine Studio | [Editor](visor/studio/index.html), borradores, diagnóstico y [exportación v1](visor/studio/exportar.js) con imágenes incluidas. | Permitir ajustar distancias. Ofrecer dos [modalidades de exportación](#modalidades-de-exportación): portable y producción. Recorrer escenas de Blender y elegir capturas. |
-| 09 · Integraciones y publicación | README bilingüe, contribución y registro de cambios. [Licencia](README.md#licencia) Apache 2.0. Primera versión, [0.1.0](CHANGELOG.md), solo como código fuente. | Publicar [Studio y el visor online](#studio-online). Validar un consumidor independiente, completar seguridad y conducta. |
+| 09 · Integraciones y publicación | README bilingüe, contribución y registro de cambios. [Licencia](README.md#licencia) Apache 2.0. Versiones [0.1.0 y 0.2.0](CHANGELOG.md); la segunda publica Studio y el visor online. | Validar un consumidor independiente, completar seguridad y conducta. |
 
 ## Orden recomendado
 
@@ -25,7 +25,7 @@ Las próximas entregas, cada una con su propia PR a `develop`:
 
 1. Captura automática desde Blender por línea de comandos. Hecha.
 2. Controlador del visor sin DOM, caché de imágenes limitada y pruebas de navegador. Hecha.
-3. [Publicar el visor y Studio online](#studio-online).
+3. [Publicar el visor y Studio online](#studio-online). Hecho en la versión 0.2.0.
 4. Convertir Studio en una aplicación web instalable (PWA) con guardado automático del borrador.
 5. Permitir que Studio abra escenarios v1, incluidas las capturas de Blender.
 6. Complemento de Blender: primero la captura automática y después el recorrido manual.
