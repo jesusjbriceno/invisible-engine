@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import net from "node:net";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 
@@ -49,7 +50,7 @@ async function esperarCdp(url, hijo, salida) {
 const puerto = Number(process.env.INVISIBLE_ENGINE_PUERTO_CDP) || await puertoLibre();
 let textoSalida = "";
 const hijo = spawn(exe, [], {
-  cwd: fileURLToPath(new URL("./target/release/", import.meta.url)),
+  cwd: path.dirname(exe),
   env: {
     ...process.env,
     WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${puerto}`,
@@ -80,7 +81,10 @@ try {
   const errores = [];
   pagina.on("pageerror", error => errores.push(`pageerror: ${error.message}`));
   pagina.on("console", mensaje => {
-    if (mensaje.type() === "error") errores.push(`console: ${mensaje.text()}`);
+    const { url } = mensaje.location();
+    // El navegador pide este icono por su cuenta y el visor no lo tiene.
+    if (url === `${ORIGEN}/favicon.ico`) return;
+    if (mensaje.type() === "error") errores.push(`console: ${mensaje.text()} (${url})`);
   });
   await pagina.addInitScript(() => {
     window.__violacionesCsp = [];

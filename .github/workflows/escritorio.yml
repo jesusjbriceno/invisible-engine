@@ -147,3 +147,17 @@ jobs:
           New-ItemProperty -Path $clave -Name "invisible-engine.exe" -PropertyType String -Force `
             -Value "--remote-debugging-port=$env:INVISIBLE_ENGINE_PUERTO_CDP" | Out-Null
           node escritorio/comprobar-ventana.mjs
+      - name: Descargar Blender
+        run: |
+          $version = "5.3.1"
+          $hash = "7545c1e6e505297e8ba63d2cd6939daeba6c90c91946a8f6b7ef741e334b8005"
+          $nombre = "blender-$version-windows-x64"
+          $zip = Join-Path $env:RUNNER_TEMP "$nombre.zip"
+          curl.exe -sSfL --retry 3 -o $zip "https://download.blender.org/release/Blender5.3/$nombre.zip"
+          if ($LASTEXITCODE -ne 0) { throw "No se pudo descargar Blender" }
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $hash) { throw "El SHA-256 de Blender no coincide" }
+          tar.exe -xf $zip -C $env:RUNNER_TEMP
+          if ($LASTEXITCODE -ne 0) { throw "No se pudo extraer Blender" }
+          "BLENDER=$(Join-Path $env:RUNNER_TEMP "$nombre/blender.exe")" >> $env:GITHUB_ENV
+      - name: Comprobar captura simulada
+        run: node escritorio/comprobar-captura.mjs
