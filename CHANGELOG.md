@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- Studio y el visor se ofrecerán online y como aplicación web instalable (PWA), sin instalador. Se retira la prueba de aplicación de escritorio (`escritorio/` y su flujo de CI), que sigue disponible en la versión 0.1.0. El motivo está en `docs/viabilidad-escritorio.md`.
+
 ## 0.1.0 - 2026-12-22
 
 Primera versión publicada: visor, Studio y captura desde Blender, como código fuente. Requiere Node.js 24; no incluye la aplicación de escritorio. En las versiones 0.x puede haber cambios incompatibles, que se indicarán en este registro.
