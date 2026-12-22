@@ -17,7 +17,7 @@
     "check": "node visor/compilar.mjs --check && npm run build && npm run typecheck && npm test"
   },
   "devDependencies": {
-    "playwright-core": "^1.64.0",
+    "playwright-core": "^1.66.1",
     "typescript": "^5.9.3"
   }
 }
