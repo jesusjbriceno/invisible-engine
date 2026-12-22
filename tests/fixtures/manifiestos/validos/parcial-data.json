@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "vistasParciales": true,
+  "titulo": "Parcial con datos",
+  "inicio": {
+    "nodo": "unico",
+    "rumbo": 90
+  },
+  "nodos": {
+    "unico": {
+      "nombre": "Único",
+      "xy": [
+        1.5,
+        -2
+      ],
+      "salidas": {},
+      "vistas": {
+        "90": "data:image/png;base64,iVBORw0KGgo=",
+        "270": "data:image/svg+xml;base64,PHN2Zz48L3N2Zz4="
+      },
+      "intermedias": {
+        "45": "data:image/webp;base64,AAAA"
+      }
+    }
+  }
+}

@@ -2,6 +2,34 @@
 
 ## Sin publicar
 
+## 0.1.0 - 2026-12-22
+
+Primera versión publicada: visor, Studio y captura desde Blender, como código fuente. Requiere Node.js 24; no incluye la aplicación de escritorio. En las versiones 0.x puede haber cambios incompatibles, que se indicarán en este registro.
+
+- Con varias versiones de Blender instaladas, la captura elige la más reciente comparando todos los números de la versión (5.10 antes que 5.9). Antes solo comparaba el primero y podía elegir una anterior.
+
+- Licencia Apache 2.0 para el proyecto, con `NOTICE`. `blender/capturar.py` usa la API de Blender y se distribuye bajo GPL 3.0 o posterior. Los textos de ambas licencias se incluyen en la aplicación de escritorio.
+
+- Prueba de viabilidad de la aplicación de escritorio en `escritorio/`, con Tauri: una ventana de Windows abre el visor y Studio sin modificarlos y lanza la captura simulada de un `.blend`. Un flujo de CI la compila, mide el instalador y el arranque y comprueba la ventana y la captura con Blender. Todavía no se distribuye, porque falta firmarla. Medidas y recomendación en `docs/viabilidad-escritorio.md`.
+
+- Controlador del visor sin DOM en `visor/controlador.ts`: posición, acciones, carga, reintento y precarga quedan separados de la interfaz, que solo pinta y anima. Sin cambios visuales. Documentado en `docs/controlador-visor.md`.
+
+- El visor conserva en memoria como máximo las 32 últimas vistas usadas (`visor/cache.ts`), suficientes para un giro completo con intermedias y posiciones vecinas. Antes la caché crecía con cada posición visitada.
+
+- Pruebas del visor en Chromium con `npm run test:navegador` y en la CI: teclado, botones, gestos táctiles, cartelas, giros intermedios, fallos de carga con reintento, rechazo de manifiestos de otro origen (también tras una redirección) y arranque de Studio por HTTP y `file://`. `playwright-core` es una dependencia de desarrollo; `npm run check` no necesita navegador.
+
+- `servir-visor.mjs` sirve también imágenes JPEG, PNG y WebP, de modo que los escenarios con imágenes externas funcionan en local.
+
+- Captura automática desde Blender: `npm run capturar -- archivo.blend` recorre la escena en anchura por una cuadrícula cardinal sondeando la geometría con un BVHTree del depsgraph evaluado (posiciones a la altura del suelo inicial ±5 cm, trayectos libres para un cuerpo de radio a varias alturas, sin depender de las normales) y genera imágenes JPEG y un manifiesto v1 aceptado por `preparar`, con metros relativos al inicio y el norte hacia +Y. Opciones: `--inicio`, `--zona`, `--rumbo`, `--distancia`, `--altura`, `--radio`, `--fov`, `--resolucion`, `--intermedias`, `--motor`, `--max-posiciones`, `--titulo`, `--salida`, `--simular`, `--blender`. Seguridad: no guarda ni modifica el `.blend`, desactiva sus scripts (verificado con texto registrado y driver de Python), silencia los nodos File Output del compositor en ambas API (4.x y 5.x, grupos anidados incluidos) y lanza Blender sin shell con parámetros en JSON. La salida por defecto bajo `visor/escenarios/local/` está ignorada por Git. Documentado en `docs/captura-blender.md`.
+
+- Studio separa la edición, el historial y la navegación en `visor/studio/edicion.ts` (script clásico `edicion.js`) y la exportación en `visor/studio/exportar.ts` (`exportar.js`). La navegación reutiliza `resolver` del motor mediante un adaptador clásico generado desde `visor/motor.ts` para `file://`. La exportación valida el escenario final con el motor canónico sobre una copia separada y devuelve otra copia independiente con las referencias originales, de modo que las intermedias relativas bajo `file:///` no se convierten en rutas locales absolutas en la descarga. Conserva cartelas e intermedias cuando están presentes y no modifica el borrador. Eliminar una posición quita solo sus cartelas asociadas en la misma operación deshacible, evitando reasignarlas al reutilizar el identificador. La navegación usa una proyección ligera y permisiva que omite cartelas e intermedias y no las serializa en cada pulsación. Se conservan las vistas parciales, los borradores incompletos y `revisarEscenario`.
+
+- Studio separa la lógica de proyecto en `visor/studio/proyecto.ts` (script clásico `visor/studio/proyecto.js`): proyecto inicial, validación de borradores incompletos, lectura y serialización conservan todos los datos admitidos y los campos adicionales. Abrir un escenario v1 o un archivo mal formado muestra una indicación en español sin reemplazar el proyecto activo, y reemplazar un borrador con cambios sin guardar mantiene la confirmación.
+
+- Contrato del manifiesto v1 documentado y reforzado: validación en español sin excepciones nativas y con mensajes específicos por campo, identificadores reservados, política de URL con orígenes ampliables (`opciones.origenes` en código), límites exportados, carga del visor restringida al mismo origen y ejemplos versionados con pruebas tabulares. Los manifiestos v1 que antes se aceptaban ahora se rechazan si usan URLs de otros orígenes o `data:` que no sean de imagen, o si tienen `titulo`, `nombre` o títulos de cartela en blanco.
+
+- Servidor del visor enlazado a 127.0.0.1 por defecto (VISOR_HOST opcional), contención de symlinks con realpath y cabeceras de seguridad (nosniff, Referrer-Policy, X-Frame-Options, COOP, Permissions-Policy y CSP). La CSP solo admite manifiestos e imágenes del mismo origen o incrustados (`data:`, `blob:`).
+
 - Vistas parciales opcionales en Studio y visor, con giros entre fotos disponibles y validación del rumbo compartido.
 
 - Exportación de Studio a v1, diagnóstico de vistas y apertura local desde el visor.

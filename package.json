@@ -1,0 +1,22 @@
+{
+  "name": "invisible-engine",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "build": "node visor/compilar.mjs",
+    "capturar": "node scripts/capturar-blender.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test",
+    "test:navegador": "node --test tests/navegador/visor.navegador.mjs",
+    "check": "node visor/compilar.mjs --check && npm run build && npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.64.0",
+    "typescript": "^5.9.3"
+  }
+}

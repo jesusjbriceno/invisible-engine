@@ -1,0 +1,9 @@
+Invisible Engine
+Copyright 2026 Jesús Briceño
+Proyecto original de Jesús Briceño
+https://github.com/jesusjbriceno/invisible-engine
+
+Bajo Apache License 2.0 (LICENSE), salvo blender/capturar.py.
+
+blender/capturar.py usa la API de Python de Blender y se distribuye bajo
+GNU General Public License 3.0 o posterior (blender/LICENSE-GPL-3.0.txt).

@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM"],
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "strict": true,
+    "noEmit": true,
+    "erasableSyntaxOnly": true
+  },
+  "include": ["visor/motor.ts", "visor/cache.ts", "visor/controlador.ts", "visor/visor.ts", "visor/studio/proyecto.ts", "visor/studio/edicion.ts", "visor/studio/exportar.ts"]
+}

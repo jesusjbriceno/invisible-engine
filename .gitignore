@@ -3,3 +3,21 @@ node_modules/
 .env*
 *.privado.*
 *.zip
+
+# Capturas locales generadas por scripts/capturar-blender.mjs
+visor/escenarios/local/
+__pycache__/
+
+# Fotografías y paquetes con imágenes embebidas: mantener fuera del repositorio
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.avif
+laboratorio/05-fotos/recorrido-fotografico.html
+laboratorio/06-bifurcacion/bifurcacion.html
+laboratorio/07-bucle/bucle.html
+
+# Aplicación de escritorio (Tauri)
+escritorio/target/
+escritorio/gen/

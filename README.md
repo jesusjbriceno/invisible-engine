@@ -1,12 +1,12 @@
 # Invisible Engine
 
-[English](README.en.md) · [Diseño y laboratorio](docs/laboratorio.md) · [Contribuir](CONTRIBUTING.md)
+[English](README.en.md) · [Diseño y laboratorio](docs/laboratorio.md) · [Captura desde Blender](docs/captura-blender.md) · [Contribuir](CONTRIBUTING.md)
 
 Motor web experimental para visitar espacios con fotografías o renders. Cada posición conserva un rumbo. El grafo decide qué pasos están permitidos y el visor confirma el movimiento cuando termina la transición.
 
 ## Probar en local
 
-Con Node.js 24 desde la raíz, ejecuta `node servir-visor.mjs`. El servidor escucha en el puerto 8174 en todas las interfaces para probar desde la red local.
+Descarga el código de una [versión publicada](https://github.com/jesusjbriceno/invisible-engine/releases) o clona el repositorio. Con Node.js 24 desde la raíz, y sin instalar dependencias, ejecuta `node servir-visor.mjs`. El servidor escucha en `127.0.0.1:8174` por defecto. Para probar desde la red local, ejecuta `VISOR_HOST=0.0.0.0 node servir-visor.mjs` solo en una red de confianza.
 
 - [Sala original](http://localhost:8174/) con cinco posiciones y una cartela interactiva.
 - [Galería verde](http://localhost:8174/index.html?escenario=escenarios/galeria/escenario.json) con tres posiciones y dos tramos de distinta longitud.
@@ -16,9 +16,9 @@ Usa ↑ y ↓ para caminar, ← y → para girar y Q/E para los laterales. El vi
 
 ## Preparar una visita
 
-En Studio abre el banco de imágenes, selecciona fotos horizontales y asigna cada miniatura a la posición y orientación activas. Guarda el borrador JSON con las imágenes incluidas. El formato editable invisible-studio/0.1 admite vistas pendientes. Recorrer avisa si falta una toma.
+En Studio abre el banco de imágenes, selecciona fotos horizontales y asigna cada miniatura a la posición y orientación activas. Guarda el borrador JSON con las imágenes incluidas. El formato editable invisible-studio/0.1 admite vistas pendientes. Al abrir un archivo, Studio valida el borrador antes de cargarlo: un archivo dañado muestra una indicación en español y conserva el proyecto activo; si hay cambios sin guardar, pide confirmación antes de reemplazarlos. Guardar y reabrir conserva todos los datos admitidos y los campos adicionales del borrador.
 
-Pulsa **Exportar escenario** para descargar `escenario.json` con las imágenes incluidas. El panel de pendientes lleva a cada orientación sin foto y a las posiciones sin conexión. Studio comprueba la decodificación y el formato horizontal. Cada casilla equivale a un metro y cada camino genera dos salidas. Abre el JSON en el [visor local](http://localhost:8174/?abrir). Para publicarlo, sirve el archivo junto al visor y utiliza `?escenario=escenario.json`.
+Si eliges un escenario v1 en Studio, el mensaje indica que lo abras en el visor; si abres un borrador de Studio en el visor, te remite a Studio para exportarlo. Pulsa **Exportar escenario** para descargar `escenario.json` con las imágenes incluidas. La exportación valida el resultado final con el mismo motor del visor sobre una copia independiente y conserva los campos admitidos del escenario, incluidas cartelas e intermedias, sin modificar el borrador ni reescribir las referencias relativas originales (por ejemplo, una intermedia bajo `file:///`). Al eliminar una posición se eliminan solo sus cartelas asociadas, de modo que reutilizar su identificador no las reasigna; deshacer restaura la posición, sus caminos y sus cartelas. El panel de pendientes lleva a cada orientación sin foto y a las posiciones sin conexión. Studio comprueba la decodificación y el formato horizontal. Cada casilla equivale a un metro y cada camino genera dos salidas. Abre el JSON en el [visor local](http://localhost:8174/?abrir). Para publicarlo, sirve el archivo junto al visor y utiliza `?escenario=escenario.json`.
 
 El visor consume manifiestos v1 con cuatro vistas por posición de forma predeterminada.
 
@@ -26,14 +26,22 @@ Activa **Permitir vistas parciales** en Studio para exportar con `vistasParciale
 
  Usa [la galería](visor/escenarios/galeria/escenario.json) como ejemplo. Los ejes son este y norte en metros. Las claves 0, 90, 180 y 270 representan norte, este, sur y oeste. Cada salida requiere un destino explícito. Revisa las oclusiones y todo el trayecto entre cámaras antes de publicar. Las rutas de recursos son relativas al manifiesto.
 
+## Capturar desde Blender
+
+Con Blender 4.2 o superior instalado, `npm run capturar -- ruta/al/escenario.blend` recorre la escena sola (sin IA) y deja el resultado listo para el visor: imágenes y `escenario.json` v1 en `visor/escenarios/local/<título>/`, con la URL para abrirlo impresa al final. Ajusta el punto inicial (`--inicio`), la distancia entre posiciones (`--distancia`), la altura de cámara (`--altura`), el campo de visión (`--fov`), la resolución (`--resolucion`), la zona (`--zona`) y el motor de render (`--motor`). Prueba primero con `--simular` y lee los requisitos y límites en [docs/captura-blender.md](docs/captura-blender.md). Los scripts incluidos en el `.blend` no se ejecutan y el archivo no se modifica.
+
 ## Desarrollo
 
-El motor en [TypeScript](visor/motor.ts) valida el grafo, resuelve acciones y selecciona vistas. El [visor](visor/visor.ts) gestiona controles, precarga, animación y minimapa. Ejecuta `node visor/compilar.mjs` para regenerar JavaScript y `node --test` para verificar los ejemplos.
+El motor en [TypeScript](visor/motor.ts) valida el grafo, resuelve acciones y selecciona vistas. El [controlador](visor/controlador.ts) guarda el estado del recorrido, carga y precarga las vistas sin tocar el DOM; el [visor](visor/visor.ts) pinta y anima ([cómo conectar otra interfaz](docs/controlador-visor.md)). La lógica de Studio se reparte en módulos TypeScript: [proyecto.ts](visor/studio/proyecto.ts) para el proyecto inicial, la validación de borradores, la lectura y la serialización; [edicion.ts](visor/studio/edicion.ts) para las operaciones de edición, el historial y la navegación con las reglas del motor; y [exportar.ts](visor/studio/exportar.ts) para la conversión, la validación final del escenario y la proyección ligera y permisiva que usa la navegación (omite cartelas e intermedias y no las serializa en cada pulsación). Se distribuyen como scripts clásicos (`proyecto.js`, `exportar.js`, `edicion.js`) y `visor/studio/motor.js` es un adaptador clásico generado desde el mismo `motor.ts` para funcionar también abriendo el HTML con `file://`. El formato del manifiesto, las unidades, la política de URL, los límites y la compatibilidad están descritos en el [contrato del manifiesto v1](docs/contrato-v1.md). Ejecuta `node visor/compilar.mjs` para regenerar JavaScript y `node --test` para verificar los ejemplos.
 
 ## Próximos hitos
 
 1. Permitir ajustar la distancia entre posiciones y exportar recursos externos.
 2. Probar recuperación de cargas fallidas y consumo de memoria en móvil.
-3. Documentar la integración externa y publicar una primera versión con SemVer.
+3. Documentar la integración externa.
 
-Proyecto en preparación. Licencia pendiente de aprobación. Autoría de Jesús Briceño.
+## Licencia
+
+© 2026 Jesús Briceño. Proyecto en versión inicial (0.x), bajo [Apache 2.0](LICENSE). Puedes usarlo, modificarlo y distribuirlo, también con fines comerciales. Al redistribuirlo, incluye la licencia, indica los archivos que hayas modificado y conserva los avisos de [NOTICE](NOTICE).
+
+La excepción es [blender/capturar.py](blender/capturar.py), que usa la API de Blender y se distribuye bajo [GPL 3.0 o posterior](blender/LICENSE-GPL-3.0.txt), como [pide Blender](https://www.blender.org/support/faq/).
