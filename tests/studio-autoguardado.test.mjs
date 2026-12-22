@@ -357,22 +357,22 @@ test("con el bloqueo ocupado avisa y no sobrescribe el borrador de la otra pesta
   assert.equal(controlador.debeAvisarAlCerrar(), true);
 });
 
-test("sin Web Locks guarda igualmente el borrador", async () => {
-  const { Autoguardado } = cargar();
-  const almacen = almacenFalso();
-  const estados = [];
-  const temporizadores = temporizadoresFalsos();
-  const controlador = Autoguardado.crear({
-    almacen,
-    temporizadores,
-    retraso: 1000,
-    alEstado: estado => estados.push(estado)
-  });
-  await controlador.iniciar();
-  controlador.cambio(proyecto("Sin bloqueo"));
-  temporizadores.avanzar(1000);
-  await asentar();
-  assert.equal(JSON.parse(almacen.estado.texto).title, "Sin bloqueo");
-  assert.equal(estados.at(-1).clave, "guardado");
-  assert.equal(controlador.debeAvisarAlCerrar(), false);
+test("sin un bloqueo fiable entre pestañas no guarda y avisa", async () => {
+  const { Autoguardado, Proyecto } = cargar();
+  const casos = {
+    "sin Web Locks": undefined,
+    "bloqueo fallido": { adquirir: async () => { throw new Error("fallo de bloqueo"); } }
+  };
+  for (const [caso, bloqueos] of Object.entries(casos)) {
+    const guardado = Proyecto.serializar(proyecto("Otra pestaña"));
+    const almacen = almacenFalso(guardado);
+    const { controlador, estados, temporizadores } = controlar(Autoguardado, almacen, { bloqueos });
+    await controlador.iniciar();
+    assert.deepEqual(estados.map(estado => estado.clave), ["noDisponible"], caso);
+    controlador.cambio(proyecto("Mía"));
+    temporizadores.avanzar(3000);
+    await asentar();
+    assert.equal(almacen.estado.texto, guardado, caso);
+    assert.equal(controlador.debeAvisarAlCerrar(), true, caso);
+  }
 });

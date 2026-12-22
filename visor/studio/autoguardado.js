@@ -155,11 +155,11 @@ var AutoguardadoStudio = (() => {
     }
   }
 
-  function crearBloqueos(gestor                     = obtenerLocks())           {
-    if (!gestor) return { adquirir: () => Promise.resolve(() => {}) };
+  function crearBloqueos(gestor                     = obtenerLocks())                  {
+    if (!gestor) return null;
     return {
       adquirir(nombre        )                               {
-        return new Promise(resolve => {
+        return new Promise((resolve, reject) => {
           let resuelto = false;
           const responder = (valor                     ) => {
             if (resuelto) return;
@@ -177,9 +177,9 @@ var AutoguardadoStudio = (() => {
                   responder(() => terminar());
                 });
               })
-              .catch(() => responder(() => {}));
-          } catch {
-            responder(() => {});
+              .catch(reject);
+          } catch (error) {
+            reject(error);
           }
         });
       }
@@ -308,16 +308,19 @@ var AutoguardadoStudio = (() => {
     }
 
     async function iniciar()                {
-      if (almacen === null) {
+      // Sin un bloqueo fiable, dos pestañas podrían pisarse el borrador.
+      if (almacen === null || bloqueos === null) {
         preparado = true;
         noDisponible();
         return;
       }
       let permiso                      = null;
       try {
-        permiso = bloqueos ? await bloqueos.adquirir(NOMBRE_BLOQUEO) : () => {};
+        permiso = await bloqueos.adquirir(NOMBRE_BLOQUEO);
       } catch {
-        permiso = () => {};
+        preparado = true;
+        noDisponible();
+        return;
       }
       if (permiso === null) {
         bloqueado = true;
