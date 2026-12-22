@@ -1,6 +1,6 @@
 # Invisible Engine
 
-[English](README.en.md) · [Diseño y laboratorio](docs/laboratorio.md) · [Contribuir](CONTRIBUTING.md)
+[English](README.en.md) · [Diseño y laboratorio](docs/laboratorio.md) · [Captura desde Blender](docs/captura-blender.md) · [Contribuir](CONTRIBUTING.md)
 
 Motor web experimental para visitar espacios con fotografías o renders. Cada posición conserva un rumbo. El grafo decide qué pasos están permitidos y el visor confirma el movimiento cuando termina la transición.
 
@@ -25,6 +25,10 @@ El visor consume manifiestos v1 con cuatro vistas por posición de forma predete
 Activa **Permitir vistas parciales** en Studio para exportar con `vistasParciales: true`. Cada posición necesita una imagen como mínimo y la vista de inicio debe existir. Dos posiciones conectadas necesitan al menos una orientación común. Avanzar, retroceder o dar un paso lateral conserva el rumbo y exige esa foto en destino. Cada giro busca la siguiente vista disponible en el sentido elegido. Con este y oeste se da media vuelta. Con una sola vista el giro queda bloqueado. La prueba de veinte vueltas requiere las cuatro vistas.
 
  Usa [la galería](visor/escenarios/galeria/escenario.json) como ejemplo. Los ejes son este y norte en metros. Las claves 0, 90, 180 y 270 representan norte, este, sur y oeste. Cada salida requiere un destino explícito. Revisa las oclusiones y todo el trayecto entre cámaras antes de publicar. Las rutas de recursos son relativas al manifiesto.
+
+## Capturar desde Blender
+
+Con Blender 4.2 o superior instalado, `npm run capturar -- ruta/al/escenario.blend` recorre la escena sola (sin IA) y deja el resultado listo para el visor: imágenes y `escenario.json` v1 en `visor/escenarios/local/<título>/`, con la URL para abrirlo impresa al final. Ajusta el punto inicial (`--inicio`), la distancia entre posiciones (`--distancia`), la altura de cámara (`--altura`), el campo de visión (`--fov`), la resolución (`--resolucion`), la zona (`--zona`) y el motor de render (`--motor`). Prueba primero con `--simular` y lee los requisitos y límites en [docs/captura-blender.md](docs/captura-blender.md). Los scripts incluidos en el `.blend` no se ejecutan y el archivo no se modifica.
 
 ## Desarrollo
 

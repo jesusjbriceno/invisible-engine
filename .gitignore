@@ -4,6 +4,9 @@ node_modules/
 *.privado.*
 *.zip
 
+# Capturas locales generadas por scripts/capturar-blender.mjs
+visor/escenarios/local/
+
 # Fotografías y paquetes con imágenes embebidas: mantener fuera del repositorio
 *.jpg
 *.jpeg
