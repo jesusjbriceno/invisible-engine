@@ -40,4 +40,8 @@ El motor en [TypeScript](visor/motor.ts) valida el grafo, resuelve acciones y se
 2. Probar recuperación de cargas fallidas y consumo de memoria en móvil.
 3. Documentar la integración externa y publicar una primera versión con SemVer.
 
-Proyecto en preparación. Licencia pendiente de aprobación. Autoría de Jesús Briceño.
+## Licencia
+
+© 2026 Jesús Briceño. Proyecto en preparación, bajo [Apache 2.0](LICENSE). Puedes usarlo, modificarlo y distribuirlo, también con fines comerciales. Al redistribuirlo, incluye la licencia, indica los archivos que hayas modificado y conserva los avisos de [NOTICE](NOTICE).
+
+La excepción es [blender/capturar.py](blender/capturar.py), que usa la API de Blender y se distribuye bajo [GPL 3.0 o posterior](blender/LICENSE-GPL-3.0.txt), como [pide Blender](https://www.blender.org/support/faq/).

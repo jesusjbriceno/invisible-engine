@@ -4,6 +4,8 @@ Para reproducir un fallo indica navegador, escenario, nodo, rumbo, controles y r
 
 Para cambios en el motor, modifica TypeScript, regenera los módulos con Node 24 y ejecuta las pruebas indicadas en el README. Incluye un caso de regresión cuando cambie la navegación. Describe cómo comprobar el resultado en los dos escenarios y cualquier cambio del formato.
 
+Las aportaciones se publican con la [licencia del proyecto](README.md#licencia). Aporta solo material que puedas distribuir con ella.
+
 ## Flujo de trabajo (Git Flow)
 
 `develop` es la rama de integración y `main` la de versiones estables.

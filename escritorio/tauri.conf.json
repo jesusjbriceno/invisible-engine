@@ -14,6 +14,9 @@
     "targets": ["nsis"],
     "icon": ["icons/icon.ico"],
     "resources": {
+      "../LICENSE": "LICENSE",
+      "../NOTICE": "NOTICE",
+      "../blender/LICENSE-GPL-3.0.txt": "blender/LICENSE-GPL-3.0.txt",
       "../blender/capturar.py": "blender/capturar.py",
       "../blender/nucleo.py": "blender/nucleo.py",
       "../visor/cache.js": "visor/cache.js",

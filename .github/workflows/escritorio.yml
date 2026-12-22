@@ -73,6 +73,9 @@ jobs:
         run: |
           $instalador = Get-ChildItem -Path "escritorio/target/release/bundle/nsis/*.exe" | Select-Object -First 1
           if (-not $instalador) { throw "No se encontró el instalador NSIS" }
+          foreach ($aviso in "LICENSE", "NOTICE", "blender/LICENSE-GPL-3.0.txt") {
+            if (-not (Test-Path "escritorio/target/release/$aviso")) { throw "Falta $aviso en la aplicación" }
+          }
           $exe = Get-Item "escritorio/target/release/invisible-engine.exe"
           $recursos = Get-ChildItem -Path "escritorio/target/release/visor","escritorio/target/release/blender" -Recurse -File | Measure-Object -Property Length -Sum
           $bytesRecursos = [int64]$recursos.Sum
@@ -137,6 +140,8 @@ jobs:
           name: invisible-engine-carpeta
           path: |
             escritorio/target/release/invisible-engine.exe
+            escritorio/target/release/LICENSE
+            escritorio/target/release/NOTICE
             escritorio/target/release/visor
             escritorio/target/release/blender
           retention-days: 7

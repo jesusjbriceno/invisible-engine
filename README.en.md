@@ -18,4 +18,8 @@ With Blender 4.2 or newer installed, `npm run capturar -- ruta/al/escenario.blen
 
 Studio logic is split into TypeScript modules: [proyecto.ts](visor/studio/proyecto.ts) owns the initial project, draft validation, reading and serialization; [edicion.ts](visor/studio/edicion.ts) owns editing operations, history and navigation using the motor rules; and [exportar.ts](visor/studio/exportar.ts) owns conversion, final scenario validation and the lightweight permissive navigation projection (it omits cartelas and intermediate views and does not serialize them per key press). They ship as classic scripts (`proyecto.js`, `exportar.js`, `edicion.js`) plus `visor/studio/motor.js`, a classic adapter generated from the same `motor.ts` so Studio still works when its HTML is opened directly with `file://`. The v1 manifest contract, units, URL policy, limits and compatibility are documented in [docs/contrato-v1.md](docs/contrato-v1.md). Rebuild the distributed JavaScript with `node visor/compilar.mjs` and run `node --test` to verify the examples.
 
-Pre-release. License pending approval. Author: Jesús Briceño.
+## License
+
+© 2026 Jesús Briceño. Pre-release, under [Apache 2.0](LICENSE). You may use, modify and distribute it, including commercially. When redistributing, include the license, mark the files you changed and keep the notices in [NOTICE](NOTICE).
+
+The exception is [blender/capturar.py](blender/capturar.py), which uses the Blender API and is distributed under [GPL 3.0 or later](blender/LICENSE-GPL-3.0.txt), as [Blender requires](https://www.blender.org/support/faq/).

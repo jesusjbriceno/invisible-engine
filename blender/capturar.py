@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Jesús Briceño
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Adaptador de Blender para la captura automática.
 
 Se ejecuta dentro de Blender (4.2 o superior; probado en 5.3):
