@@ -5,6 +5,7 @@
 // política de HKLM e indicarlo en INVISIBLE_ENGINE_PUERTO_CDP (véase escritorio.yml).
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { rmSync, writeFileSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -110,6 +111,26 @@ try {
   assert.deepEqual(await pagina.evaluate(() => window.__violacionesCsp), [], "CSP de Studio");
   assert.deepEqual(errores, [], "consola de Studio");
 
+  // Studio pide confirmación antes de descartar cambios: `confirm` debe ser el del
+  // navegador, porque un complemento de Tauri puede sustituirlo por una promesa.
+  assert.deepEqual(await pagina.evaluate(() => ["alert", "confirm"]
+    .filter(nombre => !window[nombre].toString().includes("[native code]"))), [],
+  "funciones del navegador sustituidas");
+  await pagina.fill("#title", "Cambio sin guardar");
+  await pagina.press("#title", "Tab");
+  const avisos = [];
+  const cancelar = aviso => { avisos.push(aviso.type()); return aviso.dismiss(); };
+  pagina.on("dialog", cancelar);
+  await pagina.click("#reset");
+  assert.deepEqual(avisos, ["confirm"], "Studio debe preguntar antes de descartar cambios");
+  assert.equal(await pagina.inputValue("#title"), "Cambio sin guardar", "cancelar conserva los cambios");
+
+  // Guardar el proyecto descarga el archivo.
+  const [descarga] = await Promise.all([pagina.waitForEvent("download"), pagina.click("#save")]);
+  assert.equal(descarga.suggestedFilename(), "Cambio sin guardar.json", "descarga de Studio");
+  pagina.off("dialog", cancelar);
+  assert.deepEqual(errores, [], "consola tras usar Studio");
+
   // La navegación a otro origen se cancela y la página sigue en el origen propio.
   const urlAntes = new URL(pagina.url());
   await pagina.evaluate(() => { window.location.href = "https://example.invalid/"; });
@@ -117,34 +138,34 @@ try {
   const urlDespues = new URL(pagina.url());
   assert.equal(urlDespues.origin, urlAntes.origin, "la navegación externa debe quedar bloqueada");
 
-  // Una petición que intenta salir de la carpeta del visor recibe 404 sin cuerpo.
-  for (const ruta of ["/..%2f..%2fservir-visor.mjs", "/servir-visor.mjs"]) {
-    const respuesta = await pagina.evaluate(async destino => {
-      const r = await fetch(destino);
-      return { estado: r.status, cuerpo: await r.text() };
-    }, ruta);
-    assert.equal(respuesta.estado, 404, `estado de ${ruta}`);
-    assert.equal(respuesta.cuerpo, "", `cuerpo de ${ruta}`);
+  // Un archivo que existe junto a visor/, con extensión permitida, también da 404.
+  const fuera = path.join(path.dirname(exe), "fuera-del-visor.json");
+  writeFileSync(fuera, "{}");
+  try {
+    for (const ruta of ["/..%2ffuera-del-visor.json", "/studio%2f..%2f..%2ffuera-del-visor.json", "/servir-visor.mjs"]) {
+      const respuesta = await pagina.evaluate(async destino => {
+        const r = await fetch(destino);
+        return { estado: r.status, cuerpo: await r.text() };
+      }, ruta);
+      assert.equal(respuesta.estado, 404, `estado de ${ruta}`);
+      assert.equal(respuesta.cuerpo, "", `cuerpo de ${ruta}`);
+    }
+  } finally {
+    rmSync(fuera);
   }
 
-  // Sin capabilities ni comandos IPC, la página no puede invocar nada.
-  const interno = await pagina.evaluate(async () => {
-    const api = window.__TAURI_INTERNALS__;
-    if (!api || typeof api.invoke !== "function") return "ausente";
+  // Sin capabilities, la página no puede usar ni las funciones que Tauri trae de serie.
+  const permiso = await pagina.evaluate(async () => {
     try {
-      await Promise.race([
-        api.invoke("comando_inexistente"),
-        new Promise((_, rechazar) => setTimeout(() => rechazar(new Error("tiempo agotado")), 5000)),
-      ]);
+      await window.__TAURI_INTERNALS__.invoke("plugin:window|set_title", { label: "principal", value: "x" });
       return "permitido";
-    } catch {
-      return "rechazado";
+    } catch (error) {
+      return String(error);
     }
   });
-  assert.ok(interno === "ausente" || interno === "rechazado",
-    `__TAURI_INTERNALS__ no debe poder invocar comandos: ${interno}`);
+  assert.match(permiso, /not allowed/i, "la página no debe tener permisos de Tauri");
 
-  console.log("Ventana comprobada: visor, Studio, navegación externa, 404 y sin IPC.");
+  console.log("Ventana comprobada: visor, Studio, confirmación, descarga, navegación externa, 404 y sin permisos.");
 } finally {
   await navegador?.close().catch(() => {});
   if (hijo.exitCode === null) {
