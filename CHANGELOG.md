@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- Controlador del visor sin DOM en `visor/controlador.ts`: posición, acciones, carga, reintento y precarga quedan separados de la interfaz, que solo pinta y anima. Sin cambios visuales. Documentado en `docs/controlador-visor.md`.
+
 - El visor conserva en memoria como máximo las 32 últimas vistas usadas (`visor/cache.ts`), suficientes para un giro completo con intermedias y posiciones vecinas. Antes la caché crecía con cada posición visitada.
 
 - Pruebas del visor en Chromium con `npm run test:navegador` y en la CI: teclado, botones, gestos táctiles, cartelas, giros intermedios, fallos de carga con reintento, rechazo de manifiestos de otro origen (también tras una redirección) y arranque de Studio por HTTP y `file://`. `playwright-core` es una dependencia de desarrollo; `npm run check` no necesita navegador.

@@ -1,6 +1,8 @@
 import { crearCache } from "./cache.js";
-import { imagenDe, preparar, resolver, rutaEscenarioPermitida, seleccionar } from "./motor.js";
-                                                          
+import { crearControlador } from "./controlador.js";
+                                             
+import { imagenDe, preparar, rutaEscenarioPermitida } from "./motor.js";
+                                                    
 
 const $ = (id        ) => document.getElementById(id) ;
 const acciones                         = {
@@ -20,12 +22,25 @@ const pause = (ms        ) => new Promise(resolve => setTimeout(resolve, ms));
 async function iniciar(escenario           ) {
   document.title = escenario.titulo + " · Invisible Engine";
   document.querySelector("h1") .textContent = escenario.titulo;
-  let pose = escenario.inicio;
-  let busy = true, testing = false;
-  function destination(key        ) {
-    const resultado = resolver(escenario, pose, acciones[key]);
-    return resultado.tipo === "permitido" ? resultado.destino : undefined;
-  }
+  let testing = false;
+  const cache = crearCache(async src => {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    return image;
+  });
+  const controlador = crearControlador             (escenario, {
+    cargar: src => cache.obtener(src),
+    mostrar: src => {
+      for (const imagen of [base,overlay]) for (const anim of imagen.getAnimations()) anim.cancel();
+      overlay.hidden = true;
+      base.src = src;
+      return base.decode();
+    },
+    animar,
+    alCambiar: refresh,
+    intermedias: () => mode.value === "mid"
+  });
   const nodos = Object.entries(escenario.nodos);
   const xs = nodos.map(([,n]) => n.xy[0]), ys = nodos.map(([,n]) => n.xy[1]);
   const xmin = Math.min(...xs), xmax = Math.max(...xs), ymin = Math.min(...ys), ymax = Math.max(...ys);
@@ -69,18 +84,19 @@ async function iniciar(escenario           ) {
     return { boton, abrir, vista:c.vista };
   });
   function refresh() {
+    const { pose, ocupado: busy, error } = controlador.estado;
     const nodo = escenario.nodos[pose.nodo];
     const medir = $("run")                     ;
     medir.disabled = busy || testing || Object.keys(nodo.vistas).length !== 4;
     medir.title = Object.keys(nodo.vistas).length === 4 ? "" : "La prueba necesita cuatro vistas";
     const rumbo = headings[pose.rumbo/90];
     const etiqueta = nodo.nombre+" · "+rumbo;
-    $("estado").textContent = etiqueta;
+    $("estado").textContent = etiqueta + (error ? " · Error de carga. Puedes reintentar el paso." : "");
     $("pos").textContent = "X "+nodo.xy[0]+" m · Y "+nodo.xy[1]+" m · "+pose.rumbo+"°";
     $("marker").setAttribute("transform","translate("+punto(pose.nodo).join(" ")+") rotate("+pose.rumbo+")");
     $("map").setAttribute("aria-label",etiqueta);
     base.alt = "Vista desde "+nodo.nombre+" hacia el "+rumbo.toLowerCase();
-    for (const b of buttons) b.disabled = busy || testing || !destination(b.dataset.key );
+    for (const b of buttons) b.disabled = busy || testing || !controlador.destino(acciones[b.dataset.key ]);
     for (const h of hotspots) h.boton.hidden = busy || testing || h.vista.nodo !== pose.nodo || h.vista.rumbo !== pose.rumbo;
     $("pista").hidden = !hotspots.some(h => !h.boton.hidden);
     $("pista").textContent = $("pista").hidden ? "" : "Toca la obra para leer su cartela.";
@@ -91,78 +107,35 @@ async function iniciar(escenario           ) {
     $('toggle').setAttribute('aria-expanded',String(!map.hidden));
     $('toggle').textContent=map.hidden?'Mostrar minimapa':'Ocultar minimapa';
   };
-  const cache = crearCache(async src => {
-    const image = new Image();
-    image.src = src;
-    await image.decode();
-    return image;
-  });
-
-  function preload() {
-    for (const b of buttons) {
-      const target = destination(b.dataset.key );
-      if (!target) continue;
-      const plan = seleccionar(escenario,pose,target);
-      void cache.obtener(plan.destino).catch(()=>{});
-      if (mode.value === "mid" && plan.intermedia) void cache.obtener(plan.intermedia).catch(()=>{});
-    }
-  }
-  async function reproducir(destino      , key        , touchStart              ) {
-    const turn = destino.rumbo !== pose.rumbo;
-    const total = turn ? Number(duration.value) : 150;
-    const sign = key==='ArrowRight' || key==='e' ? 1 : -1;
-    const plan = seleccionar(escenario, pose, destino);
-    const src = plan.destino;
-
-    await cache.obtener(src);
-    if (turn && mode.value==='mid' && plan.intermedia) {
-      await cache.obtener(plan.intermedia);
+  async function animar({ accion, giro, vista, intermedia }      , touchStart              ) {
+    const total = giro ? Number(duration.value) : 150;
+    if (intermedia) {
       await pause(total/4);
-      base.src = plan.intermedia;
+      base.src = intermedia;
       captureMotion(touchStart);
       await pause(total/2);
-      base.src = src;
+      base.src = vista;
       await pause(total/4);
-    } else {
-      overlay.src=src;
-      overlay.hidden=false;
-      const lateral = key==='q' || key==='e';
-      const shift = turn ? 100 : lateral ? 2 : 0;
-      const scale = lateral ? 1.045 : 1;
-      const transform = (x       ,s       ) => 'translateX('+x+'%) scale('+s+')';
-      const opts = {duration:total,easing:'ease-in-out',fill:'both'}                            ;
-      const outgoing=base.animate([{transform:'none'},{transform:transform(-sign*shift,key==='ArrowUp'?1.09:scale)}],opts);
-      const incoming=overlay.animate([{opacity:turn?1:0,transform:transform(sign*shift,key==='ArrowDown'?1.09:scale)},{opacity:1,transform:'none'}],opts);
-      if(touchStart!==undefined) void outgoing.ready.then(()=>captureMotion(touchStart));
-      await Promise.all([outgoing.finished,incoming.finished]);
-      base.src=src;
-      overlay.hidden=true;
-      outgoing.cancel();
-      incoming.cancel();
+      return;
     }
-
+    overlay.src = vista;
+    overlay.hidden = false;
+    const sign = accion === "girarDer" || accion === "pasoDer" ? 1 : -1;
+    const lateral = accion === "pasoIzq" || accion === "pasoDer";
+    const shift = giro ? 100 : lateral ? 2 : 0;
+    const scale = lateral ? 1.045 : 1;
+    const transform = (x       ,s       ) => 'translateX('+x+'%) scale('+s+')';
+    const opts = {duration:total,easing:'ease-in-out',fill:'both'}                            ;
+    const outgoing=base.animate([{transform:'none'},{transform:transform(-sign*shift,accion==='avanzar'?1.09:scale)}],opts);
+    const incoming=overlay.animate([{opacity:giro?1:0,transform:transform(sign*shift,accion==='retroceder'?1.09:scale)},{opacity:1,transform:'none'}],opts);
+    if(touchStart!==undefined) void outgoing.ready.then(()=>captureMotion(touchStart));
+    await Promise.all([outgoing.finished,incoming.finished]);
+    base.src = vista;
+    overlay.hidden = true;
+    outgoing.cancel();
+    incoming.cancel();
   }
-  async function act(key        , touchStart              ) {
-    const target = destination(key);
-    if (busy || !target) return;
-    busy = true;
-    refresh();
-    let fallo = false;
-    try {
-      await reproducir(target,key,touchStart);
-      pose = target;
-    } catch {
-      fallo = true;
-      for (const imagen of [base,overlay]) for (const anim of imagen.getAnimations()) anim.cancel();
-      base.src = imagenDe(escenario, pose);
-      overlay.hidden = true;
-    } finally {
-      busy = false;
-      refresh();
-      if (fallo) $("estado").append(" · Error de carga. Puedes reintentar el paso.");
-      preload();
-    }
-  }
+  const act = (key        , touchStart              ) => controlador.actuar(acciones[key], touchStart);
   for(const button of buttons){
     let down                 ;
     let released                      ;
@@ -178,7 +151,7 @@ async function iniciar(escenario           ) {
   const scene=document.querySelector             ('.visor') ;
   let drag                                                                                                        ;
   scene.onpointerdown=e=>{
-    if(e.pointerType!=='touch' || !e.isPrimary || testing || busy){drag=undefined;return;}
+    if(e.pointerType!=='touch' || !e.isPrimary || testing || controlador.estado.ocupado){drag=undefined;return;}
     drag={art:hotspots.find(h=>h.boton===e.target),moved:false,id:e.pointerId,x:e.clientX,y:e.clientY,time:e.timeStamp};
     scene.setPointerCapture(e.pointerId);
   };
@@ -189,7 +162,7 @@ async function iniciar(escenario           ) {
   scene.onpointerup=e=>{
     const start=drag;
     drag=undefined;
-    if(!start || start.id!==e.pointerId || testing || busy)return;
+    if(!start || start.id!==e.pointerId || testing || controlador.estado.ocupado)return;
     const dx=e.clientX-start.x,dy=e.clientY-start.y;
     if(start.art && !start.moved && Math.hypot(dx,dy)<=10 && document.elementFromPoint(e.clientX,e.clientY)===start.art.boton){
       start.art.abrir();
@@ -210,15 +183,9 @@ async function iniciar(escenario           ) {
     if(!event.repeat)void act(key);
   });
   duration.oninput=()=>{$('ms').textContent=duration.value+' ms';};
-  refresh();
-
-  mode.onchange = preload;
-  const initialSrc = imagenDe(escenario, pose);
-  base.src = initialSrc;
-  await base.decode();
-  busy = false;
-  refresh();
-  preload();
+  mode.onchange = controlador.precargar;
+  const initialSrc = imagenDe(escenario, escenario.inicio);
+  await controlador.iniciar();
   const first = {ms:null               , method:'pendiente'};
   function firstView(ms       , method       ){
     first.ms=Math.round(ms);
@@ -258,9 +225,8 @@ async function iniciar(escenario           ) {
       (heapBytes===null?'heap JS no disponible':(heapBytes/1048576).toFixed(1)+' MiB de heap JS');
   }
   runButton.onclick=async()=>{
-    if(testing || busy)return;
+    if(testing || controlador.estado.ocupado)return;
     testing=true;interrupted=false;runButton.disabled=true;mode.disabled=true;duration.disabled=true;
-    const startHeading=pose.rumbo;
     laps.length=0;
     refresh();
     try{
@@ -269,8 +235,7 @@ async function iniciar(escenario           ) {
       for(let lap=1;lap<=20;lap++){
         for(let step=1;step<=4;step++){
           if(interrupted)throw Error();
-          await act('ArrowRight');
-          if(pose.rumbo!==(startHeading+step*90)%360)throw Error();
+          if(await act('ArrowRight')!=='completada')throw Error();
         }
         await cache.completar();
         await pause(100);
