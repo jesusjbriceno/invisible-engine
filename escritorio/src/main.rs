@@ -233,8 +233,14 @@ fn main() {
                                 "pagina_ms": pagina_ms,
                             })
                             .to_string();
-                            let _ = std::fs::write(ruta, contenido);
-                            ventana.app_handle().exit(0);
+                            let codigo = match std::fs::write(ruta, contenido) {
+                                Ok(()) => 0,
+                                Err(error) => {
+                                    eprintln!("Error: no se pudo escribir la medida: {error}");
+                                    1
+                                }
+                            };
+                            ventana.app_handle().exit(codigo);
                         }
                     }
                 })

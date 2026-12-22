@@ -111,6 +111,10 @@ jobs:
             $valores += $ms
             Write-Host "Ejecución ${i}: $ms ms (inicio_ms=$($datos.inicio_ms), pagina_ms=$($datos.pagina_ms))"
           }
+          $env:INVISIBLE_ENGINE_MEDIR = Join-Path $env:RUNNER_TEMP "no-existe/arranque.json"
+          $proceso = Start-Process -FilePath $exe -PassThru -Wait
+          Remove-Item Env:INVISIBLE_ENGINE_MEDIR
+          if ($proceso.ExitCode -ne 1) { throw "Una medida que no se puede escribir debe terminar con código 1" }
           Write-Host "Primera ejecución (arranque en frío): $($valores[0]) ms"
           $resto = $valores[1..($valores.Count - 1)]
           Write-Host "Resto: $($resto -join ' ms, ') ms"
