@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- Prueba de viabilidad de la aplicación de escritorio en `escritorio/`, con Tauri: una ventana de Windows abre el visor y Studio sin modificarlos y lanza la captura simulada de un `.blend`. Un flujo de CI la compila, mide el instalador y el arranque y comprueba la ventana y la captura con Blender. Todavía no se distribuye, porque falta firmarla. Medidas y recomendación en `docs/viabilidad-escritorio.md`.
+
 - Controlador del visor sin DOM en `visor/controlador.ts`: posición, acciones, carga, reintento y precarga quedan separados de la interfaz, que solo pinta y anima. Sin cambios visuales. Documentado en `docs/controlador-visor.md`.
 
 - El visor conserva en memoria como máximo las 32 últimas vistas usadas (`visor/cache.ts`), suficientes para un giro completo con intermedias y posiciones vecinas. Antes la caché crecía con cada posición visitada.
