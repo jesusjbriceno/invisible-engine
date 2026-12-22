@@ -88,8 +88,6 @@ jobs:
             "| Ejecutable suelto | $($exe.Length) |"
             "| Recursos (visor + blender) | $bytesRecursos |"
           ) | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-      - name: Comprobar ventana
-        run: node escritorio/comprobar-ventana.mjs
       - name: Medir arranque
         run: |
           $exe = "escritorio/target/release/invisible-engine.exe"
@@ -138,3 +136,14 @@ jobs:
             escritorio/target/release/blender
           retention-days: 7
           if-no-files-found: error
+      # WebView2 150 o superior ignora WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS en procesos de
+      # administrador, como los de esta máquina; solo atiende a la política de HKLM.
+      - name: Comprobar ventana
+        env:
+          INVISIBLE_ENGINE_PUERTO_CDP: "9333"
+        run: |
+          $clave = "HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments"
+          New-Item -Path $clave -Force | Out-Null
+          New-ItemProperty -Path $clave -Name "invisible-engine.exe" -PropertyType String -Force `
+            -Value "--remote-debugging-port=$env:INVISIBLE_ENGINE_PUERTO_CDP" | Out-Null
+          node escritorio/comprobar-ventana.mjs

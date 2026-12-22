@@ -1,6 +1,8 @@
 // Comprobación de la ventana Tauri en Windows con el WebView2 del ejecutable suelto.
-// Se conecta por CDP abriendo el puerto de depuración solo con
+// Se conecta por CDP sin cambiar el ejecutable: abre el puerto de depuración con
 // WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS, que WebView2 añade a los argumentos de wry.
+// Como administrador WebView2 ignora esa variable: hay que fijar el puerto con la
+// política de HKLM e indicarlo en INVISIBLE_ENGINE_PUERTO_CDP (véase escritorio.yml).
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import net from "node:net";
@@ -44,13 +46,13 @@ async function esperarCdp(url, hijo, salida) {
   throw new Error(`No se abrió el puerto CDP.\n${salida()}`);
 }
 
-const puerto = await puertoLibre();
+const puerto = Number(process.env.INVISIBLE_ENGINE_PUERTO_CDP) || await puertoLibre();
 let textoSalida = "";
 const hijo = spawn(exe, [], {
   cwd: fileURLToPath(new URL("./target/release/", import.meta.url)),
   env: {
     ...process.env,
-    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${puerto} --remote-allow-origins=*`,
+    WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${puerto}`,
   },
   stdio: ["ignore", "pipe", "pipe"],
   windowsHide: false,
