@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- El visor conserva en memoria como máximo las 32 últimas vistas usadas (`visor/cache.ts`), suficientes para un giro completo con intermedias y posiciones vecinas. Antes la caché crecía con cada posición visitada.
+
 - Pruebas del visor en Chromium con `npm run test:navegador` y en la CI: teclado, botones, gestos táctiles, cartelas, giros intermedios, fallos de carga con reintento, rechazo de manifiestos de otro origen (también tras una redirección) y arranque de Studio por HTTP y `file://`. `playwright-core` es una dependencia de desarrollo; `npm run check` no necesita navegador.
 
 - `servir-visor.mjs` sirve también imágenes JPEG, PNG y WebP, de modo que los escenarios con imágenes externas funcionan en local.

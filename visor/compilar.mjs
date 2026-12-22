@@ -3,6 +3,7 @@ import { stripTypeScriptTypes } from "node:module";
 
 const MODULOS = [
   { fuente: "motor", salida: "motor", modo: "modulo" },
+  { fuente: "cache", salida: "cache", modo: "modulo" },
   { fuente: "visor", salida: "visor", modo: "modulo" },
   { fuente: "studio/proyecto", salida: "studio/proyecto", modo: "clasico" },
   { fuente: "studio/edicion", salida: "studio/edicion", modo: "clasico" },

@@ -1,3 +1,4 @@
+import { crearCache } from "./cache.js";
 import { imagenDe, preparar, resolver, rutaEscenarioPermitida, seleccionar } from "./motor.js";
 import type { Accion, Escenario, Pose } from "./motor.js";
 
@@ -90,25 +91,20 @@ async function iniciar(escenario: Escenario) {
     $('toggle').setAttribute('aria-expanded',String(!map.hidden));
     $('toggle').textContent=map.hidden?'Mostrar minimapa':'Ocultar minimapa';
   };
-  const cache = new Map<string,Promise<HTMLImageElement>>();
-  function ready(src:string) {
-    let pending=cache.get(src);
-    if(!pending){
-      const image=new Image();
-      image.src=src;
-      pending=image.decode().then(()=>image).catch(error=>{cache.delete(src);throw error;});
-      cache.set(src,pending);
-    }
-    return pending;
-  }
+  const cache = crearCache(async src => {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    return image;
+  });
 
   function preload() {
     for (const b of buttons) {
       const target = destination(b.dataset.key!);
       if (!target) continue;
       const plan = seleccionar(escenario,pose,target);
-      void ready(plan.destino).catch(()=>{});
-      if (mode.value === "mid" && plan.intermedia) void ready(plan.intermedia).catch(()=>{});
+      void cache.obtener(plan.destino).catch(()=>{});
+      if (mode.value === "mid" && plan.intermedia) void cache.obtener(plan.intermedia).catch(()=>{});
     }
   }
   async function reproducir(destino: Pose, key: string, touchStart?: TouchSample) {
@@ -118,9 +114,9 @@ async function iniciar(escenario: Escenario) {
     const plan = seleccionar(escenario, pose, destino);
     const src = plan.destino;
 
-    await ready(src);
+    await cache.obtener(src);
     if (turn && mode.value==='mid' && plan.intermedia) {
-      await ready(plan.intermedia);
+      await cache.obtener(plan.intermedia);
       await pause(total/4);
       base.src = plan.intermedia;
       captureMotion(touchStart);
@@ -257,8 +253,8 @@ async function iniciar(escenario: Escenario) {
   document.addEventListener('visibilitychange',()=>{if(testing && document.hidden)interrupted=true;});
   function sample(lap:number){
     const heapBytes=(performance as Performance & {memory?:{usedJSHeapSize:number}}).memory?.usedJSHeapSize??null;
-    laps.push({lap,views:cache.size,heapBytes});
-    $('memory').textContent='Vuelta '+lap+'/20 · '+cache.size+' vistas en caché · '+
+    laps.push({lap,views:cache.tamano,heapBytes});
+    $('memory').textContent='Vuelta '+lap+'/20 · '+cache.tamano+' vistas en caché · '+
       (heapBytes===null?'heap JS no disponible':(heapBytes/1048576).toFixed(1)+' MiB de heap JS');
   }
   runButton.onclick=async()=>{
@@ -268,7 +264,7 @@ async function iniciar(escenario: Escenario) {
     laps.length=0;
     refresh();
     try{
-      await Promise.all(cache.values());
+      await cache.completar();
       sample(0);
       for(let lap=1;lap<=20;lap++){
         for(let step=1;step<=4;step++){
@@ -276,7 +272,7 @@ async function iniciar(escenario: Escenario) {
           await act('ArrowRight');
           if(pose.rumbo!==(startHeading+step*90)%360)throw Error();
         }
-        await Promise.all(cache.values());
+        await cache.completar();
         await pause(100);
         if(interrupted)throw Error();
         sample(lap);
