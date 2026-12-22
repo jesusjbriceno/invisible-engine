@@ -13,7 +13,7 @@ Revisión del 22 de diciembre de 2026. Los números identifican áreas de trabaj
 | 06 · Desarrollo del motor | TypeScript con JavaScript generado, [pruebas](tests) y [CI](.github/workflows/ci.yml). SDK pendiente. | Probar una API mínima desde una página externa que cargue un escenario, envíe acciones y lea la pose. |
 | 07 · Generación de recursos | Fotos horizontales y [preparación de pilotos](scripts/preparar-pilotos.mjs). | Documentar captura, ángulos muertos y oclusiones. Generar un recorrido a partir de un archivo de Blender, sin IA, y comprobarlo en el visor. Detalle en [Captura desde Blender](#captura-desde-blender). |
 | 08 · Invisible Engine Studio | [Editor](visor/studio/index.html), borradores, diagnóstico y [exportación v1](visor/studio/exportar.js) con imágenes incluidas. | Permitir ajustar distancias. Ofrecer dos [modalidades de exportación](#modalidades-de-exportación): portable y producción. Recorrer escenas de Blender y elegir capturas. |
-| 09 · Integraciones y publicación | README bilingüe, contribución y registro de cambios. Licencia pendiente. | Validar un consumidor independiente, acordar licencia, completar seguridad y conducta y preparar la primera release SemVer. |
+| 09 · Integraciones y publicación | README bilingüe, contribución y registro de cambios. Licencia pendiente. | Distribuir una [aplicación de escritorio](#aplicación-de-escritorio) con instalador. Validar un consumidor independiente, acordar licencia, completar seguridad y conducta y preparar la primera release SemVer. |
 
 ## Orden recomendado
 
@@ -25,7 +25,8 @@ Las próximas entregas, cada una con su propia PR a `develop`:
 
 1. Captura automática desde Blender por línea de comandos. Hecha.
 2. Controlador del visor sin DOM, caché de imágenes limitada y pruebas de navegador. Hecha.
-3. Recorrido manual de escenas de Blender en Studio.
+3. [Aplicación de escritorio](#aplicación-de-escritorio): prueba de viabilidad y, si sale bien, aplicación con instalador.
+4. Recorrido manual de escenas de Blender en Studio, sobre la aplicación de escritorio o, si se descarta, sobre el servidor actual.
 
 La exportación de producción se entregará por separado, todavía sin orden fijado.
 
@@ -39,10 +40,25 @@ La exportación de producción se entregará por separado, todavía sin orden fi
 Un navegador no puede leer archivos `.blend`, por lo que Blender debe estar instalado en el equipo y se ejecuta sin interfaz. La detección de posiciones usa solo la geometría de la escena, sin IA.
 
 1. **Captura automática.** Un comando recibe el `.blend`, el punto inicial, la distancia entre posiciones, la altura de cámara, el campo de visión y la resolución. Detecta las posiciones transitables y sus conexiones, y genera las imágenes y un manifiesto v1 con rutas externas.
-2. **Recorrido manual en Studio.** Avanzar y girar con una vista rápida, elegir qué capturar y lanzar la captura final. Requiere el servidor local.
+2. **Recorrido manual en Studio.** Avanzar y girar con una vista rápida, elegir qué capturar y lanzar la captura final. Requiere la aplicación de escritorio o, si se descarta, el servidor local.
 3. **Ayuda opcional con IA**, sin fecha. Una API compatible con OpenAI podría proponer nombres, cartelas o rutas. No será necesaria para capturar.
 
 Límites iniciales: una sola planta, movimientos en los cuatro rumbos cardinales, sin escaleras ni rampas, y scripts incluidos en el `.blend` desactivados.
+
+## Aplicación de escritorio
+
+Hoy hacen falta Node y la línea de comandos para usar Studio con el servidor local y para capturar desde Blender. Una aplicación instalable evita ambas cosas. Cada parte usa el lenguaje que le conviene:
+
+| Parte | Lenguaje | Motivo |
+| --- | --- | --- |
+| Aplicación e instalador | Rust, con [Tauri](https://tauri.app/) como primera opción | Sirve los archivos locales, localiza y lanza Blender y se distribuye sin Node. |
+| Visor y Studio | TypeScript | Se ejecutan en el navegador. El visor debe poder publicarse en cualquier web y Studio seguir abriéndose como archivo local. |
+| Captura | Python | Es el lenguaje de scripts de Blender. |
+
+1. **Prueba de viabilidad.** Una ventana que abra Studio y el visor sin modificarlos, y que lance una captura simulada de un `.blend` con Blender instalado. Medir el tamaño del instalador y el tiempo de arranque. Si no funciona, se mantiene el servidor actual.
+2. **Aplicación con instalador.** Empezar por Windows. Conservar las protecciones actuales: acceso solo a las carpetas necesarias, sin shell y con los scripts del `.blend` desactivados.
+
+Por decidir: firma del instalador, actualizaciones y cuándo cubrir macOS y Linux. Blender no se incluye: debe estar instalado. El servidor y el comando actuales se mantienen para desarrollo.
 
 ## Coordinación entre desarrollo y pruebas visuales
 
