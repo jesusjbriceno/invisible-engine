@@ -6,7 +6,7 @@ Motor web experimental para visitar espacios con fotografías o renders. Cada po
 
 ## Probar en local
 
-Con Node.js 24 desde la raíz, ejecuta `node servir-visor.mjs`. El servidor escucha en `127.0.0.1:8174` por defecto. Para probar desde la red local, ejecuta `VISOR_HOST=0.0.0.0 node servir-visor.mjs` solo en una red de confianza.
+Descarga el código de una [versión publicada](https://github.com/jesusjbriceno/invisible-engine/releases) o clona el repositorio. Con Node.js 24 desde la raíz, y sin instalar dependencias, ejecuta `node servir-visor.mjs`. El servidor escucha en `127.0.0.1:8174` por defecto. Para probar desde la red local, ejecuta `VISOR_HOST=0.0.0.0 node servir-visor.mjs` solo en una red de confianza.
 
 - [Sala original](http://localhost:8174/) con cinco posiciones y una cartela interactiva.
 - [Galería verde](http://localhost:8174/index.html?escenario=escenarios/galeria/escenario.json) con tres posiciones y dos tramos de distinta longitud.
@@ -38,10 +38,10 @@ El motor en [TypeScript](visor/motor.ts) valida el grafo, resuelve acciones y se
 
 1. Permitir ajustar la distancia entre posiciones y exportar recursos externos.
 2. Probar recuperación de cargas fallidas y consumo de memoria en móvil.
-3. Documentar la integración externa y publicar una primera versión con SemVer.
+3. Documentar la integración externa.
 
 ## Licencia
 
-© 2026 Jesús Briceño. Proyecto en preparación, bajo [Apache 2.0](LICENSE). Puedes usarlo, modificarlo y distribuirlo, también con fines comerciales. Al redistribuirlo, incluye la licencia, indica los archivos que hayas modificado y conserva los avisos de [NOTICE](NOTICE).
+© 2026 Jesús Briceño. Proyecto en versión inicial (0.x), bajo [Apache 2.0](LICENSE). Puedes usarlo, modificarlo y distribuirlo, también con fines comerciales. Al redistribuirlo, incluye la licencia, indica los archivos que hayas modificado y conserva los avisos de [NOTICE](NOTICE).
 
 La excepción es [blender/capturar.py](blender/capturar.py), que usa la API de Blender y se distribuye bajo [GPL 3.0 o posterior](blender/LICENSE-GPL-3.0.txt), como [pide Blender](https://www.blender.org/support/faq/).

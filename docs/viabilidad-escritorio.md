@@ -49,13 +49,13 @@ El equipo de prueba tiene activo [Control inteligente de aplicaciones](https://l
 
 | Opción | Coste | Condición principal |
 | --- | --- | --- |
-| [SignPath Foundation](https://signpath.org/terms.html) | Gratis | Licencia de código abierto aprobada por la OSI y una versión ya publicada |
+| [SignPath Foundation](https://signpath.org/terms.html) | Gratis | Licencia de código abierto aprobada por la OSI y una versión ya publicada en la forma que se va a firmar |
 | [Azure Artifact Signing](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options) | Unos 10 USD al mes | Particulares: solo Estados Unidos y Canadá. Organizaciones: también la UE y Reino Unido |
 | [Certificado OV](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options) | 150-300 USD al año | Verificación de identidad y clave en un dispositivo o servicio seguro |
 
 La [tienda de Microsoft](https://v2.tauri.app/distribute/microsoft-store/) no evita el problema: Tauri genera instaladores EXE y MSI, que también deben ir firmados. Con cualquier firma pueden aparecer avisos de SmartScreen hasta que la aplicación gane reputación.
 
-El proyecto ya tiene [licencia de código abierto](../README.md#licencia). Para la opción gratuita falta una primera versión publicada, y SignPath debe aceptar el proyecto.
+El proyecto ya tiene [licencia de código abierto](../README.md#licencia). La opción gratuita exige haber publicado ya lo que se va a firmar, es decir, el instalador. La versión 0.1.0 contiene solo el código fuente, así que no cumple por sí sola esa condición. Además, SignPath debe aceptar el proyecto y pide una reputación verificable.
 
 ## Siguiente paso
 
