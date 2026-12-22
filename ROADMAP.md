@@ -7,9 +7,9 @@ Revisión del 22 de diciembre de 2026. Los números identifican áreas de trabaj
 | 00 · Origen y concepción | Documentado en la memoria. Recorrer fotografías o renders desde posiciones conocidas. | Conservar la motivación al revisar el diseño. |
 | 01 · Visión y definición del producto | Definida la visita web ligera con teclado, ratón y táctil. | Acordar límites de descarga, memoria y latencia para móvil. |
 | 02 · Laboratorio y PoC | Dos escenarios en [visor/escenarios](visor/escenarios) comparten reproductor. | Repetir avance, giro, bloqueo y retorno en ambos escenarios y registrar resultados. |
-| 03 · Arquitectura del motor | [Motor](visor/motor.ts) para validar y resolver acciones, [visor](visor/visor.ts) para entrada, recursos, animación y minimapa. | Documentar el ciclo de una acción y cómo se recupera ante una imagen fallida. |
+| 03 · Arquitectura del motor | [Motor](visor/motor.ts) para validar y resolver acciones, [controlador](visor/controlador.ts) sin DOM para estado, carga y errores, y [visor](visor/visor.ts) para entrada, animación y minimapa. El ciclo de una acción está en [su documentación](docs/controlador-visor.md). | Decidir qué parte del controlador forma el SDK público. |
 | 04 · Modelo espacial | Grafo dirigido, coordenadas en metros, rumbo cardinal y salidas explícitas. Vistas parciales integradas en la [PR 2](https://github.com/jesusjbriceno/invisible-engine/pull/2). | Especificar el manifiesto v1 con ejemplos válidos e inválidos y pruebas de compatibilidad. Decidir por separado altura e inclinación. |
-| 05 · Renderizado y transiciones | Precarga, animación y vistas intermedias en el visor. | Medir giros y pasos en móvil. Comprobar que un fallo conserva posición, rumbo y minimapa y permite reintentar. |
+| 05 · Renderizado y transiciones | Precarga, caché limitada, animación y vistas intermedias en el visor. Las [pruebas de navegador](tests/navegador) comprueban que un fallo conserva posición, rumbo y minimapa y permite reintentar. | Medir giros y pasos en móvil. |
 | 06 · Desarrollo del motor | TypeScript con JavaScript generado, [pruebas](tests) y [CI](.github/workflows/ci.yml). SDK pendiente. | Probar una API mínima desde una página externa que cargue un escenario, envíe acciones y lea la pose. |
 | 07 · Generación de recursos | Fotos horizontales y [preparación de pilotos](scripts/preparar-pilotos.mjs). | Documentar captura, ángulos muertos y oclusiones. Generar un recorrido a partir de un archivo de Blender, sin IA, y comprobarlo en el visor. Detalle en [Captura desde Blender](#captura-desde-blender). |
 | 08 · Invisible Engine Studio | [Editor](visor/studio/index.html), borradores, diagnóstico y [exportación v1](visor/studio/exportar.js) con imágenes incluidas. | Permitir ajustar distancias. Ofrecer dos [modalidades de exportación](#modalidades-de-exportación): portable y producción. Recorrer escenas de Blender y elegir capturas. |
@@ -23,8 +23,8 @@ Revisión del 22 de diciembre de 2026. Los números identifican áreas de trabaj
 
 Las próximas entregas, cada una con su propia PR a `develop`:
 
-1. Captura automática desde Blender por línea de comandos.
-2. Controlador del visor sin DOM, caché de imágenes limitada y pruebas de navegador.
+1. Captura automática desde Blender por línea de comandos. Hecha.
+2. Controlador del visor sin DOM, caché de imágenes limitada y pruebas de navegador. Hecha.
 3. Recorrido manual de escenas de Blender en Studio.
 
 La exportación de producción se entregará por separado, todavía sin orden fijado.

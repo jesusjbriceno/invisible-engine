@@ -2,6 +2,12 @@
 
 ## Sin publicar
 
+- Controlador del visor sin DOM en `visor/controlador.ts`: posición, acciones, carga, reintento y precarga quedan separados de la interfaz, que solo pinta y anima. Sin cambios visuales. Documentado en `docs/controlador-visor.md`.
+
+- El visor conserva en memoria como máximo las 32 últimas vistas usadas (`visor/cache.ts`), suficientes para un giro completo con intermedias y posiciones vecinas. Antes la caché crecía con cada posición visitada.
+
+- Pruebas del visor en Chromium con `npm run test:navegador` y en la CI: teclado, botones, gestos táctiles, cartelas, giros intermedios, fallos de carga con reintento, rechazo de manifiestos de otro origen (también tras una redirección) y arranque de Studio por HTTP y `file://`. `playwright-core` es una dependencia de desarrollo; `npm run check` no necesita navegador.
+
 - `servir-visor.mjs` sirve también imágenes JPEG, PNG y WebP, de modo que los escenarios con imágenes externas funcionan en local.
 
 - Captura automática desde Blender: `npm run capturar -- archivo.blend` recorre la escena en anchura por una cuadrícula cardinal sondeando la geometría con un BVHTree del depsgraph evaluado (posiciones a la altura del suelo inicial ±5 cm, trayectos libres para un cuerpo de radio a varias alturas, sin depender de las normales) y genera imágenes JPEG y un manifiesto v1 aceptado por `preparar`, con metros relativos al inicio y el norte hacia +Y. Opciones: `--inicio`, `--zona`, `--rumbo`, `--distancia`, `--altura`, `--radio`, `--fov`, `--resolucion`, `--intermedias`, `--motor`, `--max-posiciones`, `--titulo`, `--salida`, `--simular`, `--blender`. Seguridad: no guarda ni modifica el `.blend`, desactiva sus scripts (verificado con texto registrado y driver de Python), silencia los nodos File Output del compositor en ambas API (4.x y 5.x, grupos anidados incluidos) y lanza Blender sin shell con parámetros en JSON. La salida por defecto bajo `visor/escenarios/local/` está ignorada por Git. Documentado en `docs/captura-blender.md`.
