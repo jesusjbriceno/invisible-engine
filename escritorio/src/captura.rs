@@ -205,37 +205,30 @@ pub fn localizar_blender() -> Result<PathBuf, String> {
     Err("No se encontró Blender: instálalo o indica su ruta con la variable de entorno BLENDER".to_string())
 }
 
-fn es_linea_util(linea: &str) -> bool {
-    linea.starts_with("Posiciones detectadas:")
-        || linea.starts_with("Imágenes a capturar:")
-        || linea.starts_with("Extensión:")
-        || linea.starts_with("Aviso:")
-        || linea.starts_with("Error:")
-        || linea.starts_with("Error ")
-        || linea.starts_with("Traceback")
+/// Líneas del informe de blender/capturar.py. Si falla, también los errores: en una
+/// captura correcta solo serían avisos internos de Blender, como un driver bloqueado.
+fn es_linea_util(linea: &str, codigo: i32) -> bool {
+    let informe = ["Posiciones detectadas:", "Imágenes a capturar:", "Extensión:", "Aviso:"];
+    let errores = ["Error", "Traceback"];
+    informe.iter().any(|inicio| linea.starts_with(inicio))
+        || (codigo != 0 && errores.iter().any(|inicio| linea.starts_with(inicio)))
 }
 
-fn lineas_utiles(stdout: &str, stderr: &str, codigo: i32) -> Vec<String> {
-    let mut salida = Vec::new();
-    for texto in [stdout, stderr] {
-        for linea in texto.lines() {
-            let linea = linea.trim();
-            if !linea.is_empty() && es_linea_util(linea) {
-                salida.push(linea.to_string());
-            }
-        }
-    }
-    if codigo != 0 && salida.is_empty() {
-        let mut cola: Vec<String> = stderr
+pub fn lineas_utiles(stdout: &str, stderr: &str, codigo: i32) -> Vec<String> {
+    let no_vacias = |texto: &str| -> Vec<String> {
+        texto
             .lines()
             .map(str::trim)
             .filter(|linea| !linea.is_empty())
-            .rev()
-            .take(5)
             .map(str::to_string)
-            .collect();
-        cola.reverse();
-        salida = cola;
+            .collect()
+    };
+    let mut salida = no_vacias(stdout);
+    let errores = no_vacias(stderr);
+    salida.extend(errores.iter().cloned());
+    salida.retain(|linea| es_linea_util(linea, codigo));
+    if codigo != 0 && salida.is_empty() {
+        return errores[errores.len().saturating_sub(5)..].to_vec();
     }
     salida
 }

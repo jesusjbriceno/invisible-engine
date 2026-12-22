@@ -265,3 +265,20 @@ fn resultado_de_captura_se_serializa_con_campos_esperados() {
     assert_eq!(valor["salida"][0].as_str(), Some("Posiciones detectadas: 3"));
     assert!(valor["error"].is_null());
 }
+
+#[test]
+fn los_avisos_internos_de_blender_solo_se_muestran_si_la_captura_falla() {
+    let stdout = "Blender 5.3.1\nError in PyDriver: expression failed\nPosiciones detectadas: 4\n";
+    assert_eq!(
+        captura::lineas_utiles(stdout, "", 0),
+        vec!["Posiciones detectadas: 4".to_string()]
+    );
+    assert_eq!(
+        captura::lineas_utiles("Blender 5.3.1\n", "Error: sin geometría\n", 1),
+        vec!["Error: sin geometría".to_string()]
+    );
+    assert_eq!(
+        captura::lineas_utiles("", "a\nb\nc\nd\ne\nf\n", 1),
+        ["b", "c", "d", "e", "f"].map(String::from).to_vec()
+    );
+}
