@@ -9,9 +9,11 @@ const ROOT_POR_DEFECTO = fileURLToPath(new URL("./visor/", import.meta.url));
 export const HOST_POR_DEFECTO = "127.0.0.1";
 export const PUERTO_POR_DEFECTO = 8174;
 
+const BINARIOS = new Set(["image/jpeg", "image/png", "image/webp"]);
 const types = new Map(Object.entries({
   ".html": "text/html", ".js": "text/javascript", ".css": "text/css",
-  ".json": "application/json", ".svg": "image/svg+xml"
+  ".json": "application/json", ".svg": "image/svg+xml",
+  ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"
 }));
 
 function construirCsp(hashesScript = []) {
@@ -71,7 +73,7 @@ export function crearServidor({ root, host, port, env = process.env } = {}) {
       // Los scripts inline (Studio) se autorizan por hash de los bytes servidos.
       const csp = type === "text/html" ? construirCsp(hashesScriptsInline(data.toString("utf8"))) : cspDefecto;
       res.writeHead(200, {
-        "Content-Type": type + "; charset=utf-8",
+        "Content-Type": BINARIOS.has(type) ? type : type + "; charset=utf-8",
         "Cache-Control": "no-store",
         ...cabecerasSeguridad(csp)
       });

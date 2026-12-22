@@ -8,6 +8,7 @@
   },
   "scripts": {
     "build": "node visor/compilar.mjs",
+    "capturar": "node scripts/capturar-blender.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --test",
     "check": "node visor/compilar.mjs --check && npm run build && npm run typecheck && npm test"

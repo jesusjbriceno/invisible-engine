@@ -113,6 +113,20 @@ test("La CSP de Studio sigue al script inline si se edita con el servidor en mar
   assertCabeceras(res.headers, CSP_BASE.replace("script-src 'self'", "script-src 'self' 'sha256-" + hash + "'"));
 });
 
+test("Sirve imágenes externas con su tipo y sin charset", async t => {
+  const { base, root } = await crearFixture();
+  t.after(() => rm(base, { recursive: true, force: true }));
+  const server = await conServidor(t, root);
+  for (const [archivo, tipo] of [["a.jpg", "image/jpeg"], ["a.jpeg", "image/jpeg"], ["a.png", "image/png"], ["a.webp", "image/webp"]]) {
+    await writeFile(path.join(root, archivo), "imagen");
+    const res = await pedir(server, "/" + archivo);
+    assert.equal(res.status, 200, archivo);
+    assert.equal(res.headers["content-type"], tipo);
+    assert.equal(res.body, "imagen");
+    assertCabeceras(res.headers);
+  }
+});
+
 test("Extensión desconocida, directorio y ruta inexistente devuelven 404 vacío con cabeceras", async t => {
   const { base, root } = await crearFixture();
   t.after(() => rm(base, { recursive: true, force: true }));
