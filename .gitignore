@@ -17,3 +17,7 @@ __pycache__/
 laboratorio/05-fotos/recorrido-fotografico.html
 laboratorio/06-bifurcacion/bifurcacion.html
 laboratorio/07-bucle/bucle.html
+
+# Aplicación de escritorio (Tauri)
+escritorio/target/
+escritorio/gen/

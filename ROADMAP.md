@@ -25,7 +25,7 @@ Las próximas entregas, cada una con su propia PR a `develop`:
 
 1. Captura automática desde Blender por línea de comandos. Hecha.
 2. Controlador del visor sin DOM, caché de imágenes limitada y pruebas de navegador. Hecha.
-3. [Aplicación de escritorio](#aplicación-de-escritorio): prueba de viabilidad y, si sale bien, aplicación con instalador.
+3. [Aplicación de escritorio](#aplicación-de-escritorio): prueba de viabilidad hecha. La aplicación con instalador espera a resolver la firma.
 4. Recorrido manual de escenas de Blender en Studio, sobre la aplicación de escritorio o, si se descarta, sobre el servidor actual.
 
 La exportación de producción se entregará por separado, todavía sin orden fijado.
@@ -55,10 +55,10 @@ Hoy hacen falta Node y la línea de comandos para usar Studio con el servidor lo
 | Visor y Studio | TypeScript | Se ejecutan en el navegador. El visor debe poder publicarse en cualquier web y Studio seguir abriéndose como archivo local. |
 | Captura | Python | Es el lenguaje de scripts de Blender. |
 
-1. **Prueba de viabilidad.** Una ventana que abra Studio y el visor sin modificarlos, y que lance una captura simulada de un `.blend` con Blender instalado. Medir el tamaño del instalador y el tiempo de arranque. Si no funciona, se mantiene el servidor actual.
-2. **Aplicación con instalador.** Empezar por Windows. Conservar las protecciones actuales: acceso solo a las carpetas necesarias, sin shell y con los scripts del `.blend` desactivados.
+1. **Prueba de viabilidad.** Una ventana que abra Studio y el visor sin modificarlos, y que lance una captura simulada de un `.blend` con Blender instalado. Hecha: funciona en la CI con un instalador de 1,6 MB, pero Windows puede bloquearla sin firma. Medidas y recomendación en [su documento](docs/viabilidad-escritorio.md).
+2. **Aplicación con instalador.** Requiere elegir licencia y forma de firmar. Empezar por Windows. Conservar las protecciones actuales: acceso solo a las carpetas necesarias, sin shell y con los scripts del `.blend` desactivados.
 
-Por decidir: firma del instalador, actualizaciones y cuándo cubrir macOS y Linux. Blender no se incluye: debe estar instalado. El servidor y el comando actuales se mantienen para desarrollo.
+Por decidir: licencia y firma del instalador, actualizaciones y cuándo cubrir macOS y Linux. Blender no se incluye: debe estar instalado. El servidor y el comando actuales se mantienen para desarrollo.
 
 ## Coordinación entre desarrollo y pruebas visuales
 
