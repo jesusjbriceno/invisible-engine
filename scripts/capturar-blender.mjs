@@ -165,12 +165,25 @@ function rutasPatron(dir, patron, nombre) {
   }
 }
 
+function versionDe(ruta) {
+  const m = ruta.match(/[\\/][Bb]lender[\\/. -]*([\d.]+)/);
+  return m ? m[1].split(".").map(Number) : [0];
+}
+
+// De la versión más reciente a la más antigua; sin versión en la ruta, al final.
+export function ordenarCandidatos(rutas) {
+  return [...rutas].sort((a, b) => {
+    const va = versionDe(a), vb = versionDe(b);
+    for (let i = 0; i < Math.max(va.length, vb.length); i++) {
+      const diferencia = (vb[i] || 0) - (va[i] || 0);
+      if (diferencia) return diferencia;
+    }
+    return a < b ? -1 : 1;
+  });
+}
+
 export function candidatosInstalados(env = process.env) {
   const lista = [];
-  const versionDe = r => {
-    const m = r.match(/[\\/][Bb]lender[\\/. -]*([\d.]+)/);
-    return m ? m[1].split(".").map(Number) : [0];
-  };
   const acumular = rutas => lista.push(...rutas);
   if (process.platform === "darwin") {
     acumular(rutasPatron("/Applications", /^Blender/, "Contents/MacOS/Blender"));
@@ -185,10 +198,7 @@ export function candidatosInstalados(env = process.env) {
       acumular(rutasPatron("/mnt/c/Program Files/Blender Foundation", /^Blender/, "blender.exe"));
     }
   }
-  return lista.sort((a, b) => {
-    const va = versionDe(a), vb = versionDe(b);
-    return vb[0] - va[0] || vb[1] - vb[1] || (a < b ? -1 : 1);
-  });
+  return ordenarCandidatos(lista);
 }
 
 export function localizarBlender(opciones, {

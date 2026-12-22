@@ -251,6 +251,18 @@ test("Convierte las rutas para un Blender de Windows en WSL", { skip: process.pl
   assert.ok(existsSync(path.join(salida, "escenario.json")));
 });
 
+test("ordenarCandidatos pone primero la versión más reciente de Blender", async () => {
+  const { ordenarCandidatos } = await import(COMANDO);
+  const windows = v => `/mnt/c/Program Files/Blender Foundation/Blender ${v}/blender.exe`;
+  // 5.10 es posterior a 5.9, aunque por orden alfabético vaya antes.
+  assert.deepEqual(ordenarCandidatos(["4.5", "5.1", "5.10", "5.9"].map(windows)), ["5.10", "5.9", "5.1", "4.5"].map(windows));
+  const linux = v => `/opt/blender-${v}-linux-x64/blender`;
+  assert.deepEqual(ordenarCandidatos(["4.2.1", "4.2.10", "4.2"].map(linux)), ["4.2.10", "4.2.1", "4.2"].map(linux));
+  // Sin versión en la ruta va al final, por orden alfabético.
+  assert.deepEqual(ordenarCandidatos(["/usr/local/bin/blender", linux("3.6.0"), "/usr/bin/blender"]),
+    [linux("3.6.0"), "/usr/bin/blender", "/usr/local/bin/blender"]);
+});
+
 test("localizarBlender y rutasParaBlender son inyectables", async t => {
   const { base, falso } = await prepararCaso(t);
   const { localizarBlender, rutasParaBlender, slug } = await import(COMANDO);

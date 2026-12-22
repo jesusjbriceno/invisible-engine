@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- Con varias versiones de Blender instaladas, la captura elige la más reciente comparando todos los números de la versión (5.10 antes que 5.9). Antes solo comparaba el primero y podía elegir una anterior.
+
 - Licencia Apache 2.0 para el proyecto, con `NOTICE`. `blender/capturar.py` usa la API de Blender y se distribuye bajo GPL 3.0 o posterior. Los textos de ambas licencias se incluyen en la aplicación de escritorio.
 
 - Prueba de viabilidad de la aplicación de escritorio en `escritorio/`, con Tauri: una ventana de Windows abre el visor y Studio sin modificarlos y lanza la captura simulada de un `.blend`. Un flujo de CI la compila, mide el instalador y el arranque y comprueba la ventana y la captura con Blender. Todavía no se distribuye, porque falta firmarla. Medidas y recomendación en `docs/viabilidad-escritorio.md`.
