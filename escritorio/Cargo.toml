@@ -10,7 +10,9 @@ tauri-build = "=2.8.1"
 
 [dependencies]
 tauri = "=2.13.1"
-tauri-plugin-dialog = "=2.9.0"
+# Diálogos nativos. No usar tauri-plugin-dialog: sustituye confirm() en la página por
+# una promesa y Studio descartaría cambios sin preguntar.
+rfd = { version = "=0.18.0", default-features = false, features = ["common-controls-v6", "gtk3"] }
 serde_json = "1"
 sha2 = "0.10"
 base64 = "0.22"

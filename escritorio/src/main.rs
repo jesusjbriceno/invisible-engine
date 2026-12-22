@@ -10,10 +10,10 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use rfd::MessageLevel;
 use tauri::menu::{Menu, MenuItem, Submenu};
 use tauri::webview::{NewWindowResponse, PageLoadEvent, WebviewWindowBuilder};
 use tauri::{Manager, Url, WebviewUrl};
-use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
 use recursos::Visor;
 
@@ -91,7 +91,7 @@ fn navegar(ventana: &tauri::WebviewWindow, ruta: &str) {
     let _ = ventana.eval(format!("window.location.assign({literal});"));
 }
 
-fn mensaje_captura(resultado: &captura::ResultadoCaptura) -> (String, String, MessageDialogKind) {
+fn mensaje_captura(resultado: &captura::ResultadoCaptura) -> (String, String, MessageLevel) {
     let mut lineas = Vec::new();
     if let Some(error) = &resultado.error {
         lineas.push(error.clone());
@@ -115,59 +115,46 @@ fn mensaje_captura(resultado: &captura::ResultadoCaptura) -> (String, String, Me
     } else {
         "Captura simulada: error"
     };
-    let tipo = if resultado.ok {
-        MessageDialogKind::Info
+    let nivel = if resultado.ok {
+        MessageLevel::Info
     } else {
-        MessageDialogKind::Error
+        MessageLevel::Error
     };
-    (titulo.to_string(), mensaje, tipo)
+    (titulo.to_string(), mensaje, nivel)
 }
 
-fn pedir_captura(app: &tauri::AppHandle) {
+/// Elige el archivo, simula y muestra el resultado en un hilo aparte: los diálogos bloquean.
+fn pedir_captura() {
     let Some(marca) = MarcaCaptura::intentar() else {
         return;
     };
-    let handle = app.clone();
-    app.dialog()
-        .file()
-        .add_filter("Blender", &["blend"])
-        .set_title("Elegir archivo .blend")
-        .pick_file(move |archivo| {
-            let Some(archivo) = archivo else {
-                drop(marca);
-                return;
-            };
-            let ruta = match archivo.into_path() {
-                Ok(ruta) => ruta,
-                Err(error) => {
-                    let _ = handle
-                        .dialog()
-                        .message(format!("No se pudo leer la ruta seleccionada: {error}"))
-                        .title("Captura simulada: error")
-                        .kind(MessageDialogKind::Error)
-                        .show(|_| {});
-                    drop(marca);
-                    return;
-                }
-            };
-            let app_hilo = handle.clone();
-            std::thread::spawn(move || {
-                let resultado = captura::simular(&ruta, &raiz_recursos());
-                let (titulo, mensaje, tipo) = mensaje_captura(&resultado);
-                let _ = app_hilo
-                    .dialog()
-                    .message(mensaje)
-                    .title(titulo)
-                    .kind(tipo)
-                    .show(|_| {});
-                drop(marca);
-            });
-        });
+    std::thread::spawn(move || {
+        let _marca = marca;
+        let Some(ruta) = rfd::FileDialog::new()
+            .add_filter("Blender", &["blend"])
+            .set_title("Elegir archivo .blend")
+            .pick_file()
+        else {
+            return;
+        };
+        let resultado = captura::simular(&ruta, &raiz_recursos());
+        let (titulo, mensaje, nivel) = mensaje_captura(&resultado);
+        rfd::MessageDialog::new()
+            .set_level(nivel)
+            .set_title(titulo)
+            .set_description(mensaje)
+            .show();
+    });
 }
 
 fn ejecutar_cli_simulacion(args: &[String]) -> i32 {
     if args.len() != 4 {
         eprintln!("Uso: invisible-engine --simular <archivo.blend> <resultado.json>");
+        return 1;
+    }
+    // Evita sobrescribir el .blend si se repite su ruta por error.
+    if !captura::es_json(Path::new(&args[3])) {
+        eprintln!("Error: el resultado debe ser un archivo .json");
         return 1;
     }
     let resultado = captura::simular(Path::new(&args[2]), &raiz_recursos());
@@ -201,7 +188,6 @@ fn main() {
     };
 
     let aplicacion = tauri::Builder::default()
-        .plugin(tauri_plugin_dialog::init())
         .register_asynchronous_uri_scheme_protocol("visor", move |_contexto, peticion, respondedor| {
             let ruta = peticion.uri().path().to_string();
             let visor = visor.clone();
@@ -220,7 +206,7 @@ fn main() {
                     navegar(&ventana, "/studio/index.html");
                 }
             } else if evento.id() == ID_CAPTURA {
-                pedir_captura(app);
+                pedir_captura();
             }
         })
         .setup(move |app| {

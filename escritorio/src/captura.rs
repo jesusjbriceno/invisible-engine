@@ -36,17 +36,33 @@ pub fn titulo_desde_archivo(ruta: &Path) -> Option<String> {
 }
 
 fn quitar_extension_blend(nombre: &str) -> String {
-    let minusculas = nombre.to_ascii_lowercase();
-    if minusculas.ends_with(".blend") {
-        return nombre[..nombre.len() - 6].to_string();
-    }
-    if minusculas.len() >= 7 {
-        let prefijo = &minusculas[minusculas.len() - 7..minusculas.len() - 1];
-        if prefijo == ".blend" && minusculas.as_bytes()[minusculas.len() - 1].is_ascii_digit() {
-            return nombre[..nombre.len() - 7].to_string();
+    let sin_numero = nombre
+        .strip_suffix(|letra: char| letra.is_ascii_digit())
+        .unwrap_or(nombre);
+    for candidato in [nombre, sin_numero] {
+        let corte = candidato.len().saturating_sub(6);
+        // `get` evita cortar por la mitad una letra con acento.
+        if let (Some(titulo), Some(extension)) = (candidato.get(..corte), candidato.get(corte..)) {
+            if extension.eq_ignore_ascii_case(".blend") {
+                return titulo.to_string();
+            }
         }
     }
     nombre.to_string()
+}
+
+fn tiene_extension(ruta: &Path, extension: &str) -> bool {
+    ruta.extension()
+        .is_some_and(|actual| actual.eq_ignore_ascii_case(extension))
+}
+
+pub fn es_json(ruta: &Path) -> bool {
+    tiene_extension(ruta, "json")
+}
+
+/// En Windows solo se ejecuta un .exe: un .bat o .cmd pasaría por cmd.exe.
+pub fn es_ejecutable_directo(ruta: &Path) -> bool {
+    !cfg!(windows) || tiene_extension(ruta, "exe")
 }
 
 /// Parámetros JSON por defecto de una captura simulada, con el mismo orden que
@@ -172,6 +188,12 @@ pub fn localizar_blender() -> Result<PathBuf, String> {
     if let Some(valor) = std::env::var_os("BLENDER") {
         if !valor.is_empty() {
             let ruta = PathBuf::from(valor);
+            if !es_ejecutable_directo(&ruta) {
+                return Err(format!(
+                    "La variable de entorno BLENDER debe indicar un archivo .exe: {}",
+                    ruta.display()
+                ));
+            }
             if ruta.is_file() {
                 return Ok(ruta);
             }
@@ -183,7 +205,7 @@ pub fn localizar_blender() -> Result<PathBuf, String> {
     }
     if let Some(path) = std::env::var_os("PATH") {
         let nombres: &[&str] = if cfg!(windows) {
-            &["blender.exe", "blender"]
+            &["blender.exe"]
         } else {
             &["blender", "blender.exe"]
         };

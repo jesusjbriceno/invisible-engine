@@ -212,6 +212,24 @@ fn titulo_quita_extension_blend_o_blend_guardado() {
         captura::titulo_desde_archivo(Path::new("sala.blend12")),
         Some("sala.blend12".to_string())
     );
+    // Letras con acento donde se buscaría la extensión.
+    for nombre in ["ñblend", "ñ.txt12", "ñandú1", "é"] {
+        assert_eq!(
+            captura::titulo_desde_archivo(Path::new(nombre)),
+            Some(nombre.to_string())
+        );
+    }
+}
+
+#[test]
+fn limita_el_resultado_a_json_y_blender_a_un_ejecutable() {
+    assert!(captura::es_json(Path::new("resultado.JSON")));
+    assert!(!captura::es_json(Path::new("sala.blend")));
+    assert!(captura::es_ejecutable_directo(Path::new(r"C:\Blender\blender.EXE")));
+    assert_eq!(
+        captura::es_ejecutable_directo(Path::new(r"C:\Blender\blender.cmd")),
+        !cfg!(windows)
+    );
 }
 
 #[test]
