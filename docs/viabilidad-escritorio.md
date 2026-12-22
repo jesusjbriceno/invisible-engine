@@ -39,7 +39,7 @@ Compilación y pruebas en GitHub Actions (`windows-latest`, Blender 5.3.1), [eje
 | La captura da el mismo informe que el comando actual, con espacios y eñes en la ruta | Correcto |
 | Los scripts del `.blend` no se ejecutan y el archivo no cambia | Correcto |
 
-**Sin comprobar:** el instalador en sí, el menú y los diálogos nativos, arrastrar y soltar imágenes en Studio y el aviso al cerrar la ventana con cambios sin guardar. Si se cierra la ventana durante una captura, Blender puede seguir abierto hasta terminarla.
+**Sin comprobar:** el instalador en sí, el menú y los diálogos nativos, arrastrar y soltar imágenes en Studio y el aviso al cerrar la ventana con cambios sin guardar. Tampoco hay forma de cancelar una captura: si Blender se queda bloqueado, no se puede lanzar otra hasta reiniciar la aplicación, y al cerrar la ventana Blender puede seguir abierto.
 
 No se puede usar el complemento de diálogos de Tauri (`tauri-plugin-dialog`): sustituye la función `confirm` de la página y Studio descartaría cambios sin preguntar. La aplicación usa en su lugar la biblioteca `rfd`.
 
@@ -62,7 +62,7 @@ La opción gratuita depende de la licencia del proyecto, todavía pendiente.
 1. Elegir la licencia y, con ella, la forma de firmar.
 2. Firmar un ejecutable y abrirlo en un Windows con Control inteligente de aplicaciones activo.
 3. En ese equipo, medir el arranque y completar lo que falta por comprobar.
-4. Si funciona, desarrollar la aplicación con instalador.
+4. Si funciona, desarrollar la aplicación con instalador y permitir cancelar una captura.
 
 ## Cómo repetir la prueba
 

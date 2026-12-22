@@ -98,7 +98,8 @@ jobs:
             $env:INVISIBLE_ENGINE_MEDIR = $medida
             $inicio = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
             $proceso = Start-Process -FilePath $exe -PassThru
-            if (-not $proceso.WaitForExit(30000)) {
+            # El primer arranque en la CI ha llegado a tardar 24 s.
+            if (-not $proceso.WaitForExit(120000)) {
               $proceso.Kill()
               throw "La medición $i no terminó a tiempo"
             }
