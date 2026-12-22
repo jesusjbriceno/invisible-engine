@@ -1,6 +1,8 @@
 # Viabilidad de la aplicación de escritorio
 
-Prueba del 22 de diciembre de 2026 con [Tauri](https://tauri.app/) 2 en Windows. El código está en [`escritorio/`](../escritorio).
+> **Descartada el 22 de diciembre de 2026.** Studio y el visor se ofrecerán [online](../ROADMAP.md#studio-online), sin instalador ni firma, y Blender se integrará con un complemento propio. Este documento conserva las medidas y la recomendación de entonces. El código está en la [versión 0.1.0](https://github.com/jesusjbriceno/invisible-engine/tree/v0.1.0/escritorio).
+
+Prueba del 22 de diciembre de 2026 con [Tauri](https://tauri.app/) 2 en Windows.
 
 ## Recomendación
 
@@ -66,4 +68,4 @@ El proyecto ya tiene [licencia de código abierto](../README.md#licencia). La op
 
 ## Cómo repetir la prueba
 
-El flujo [`escritorio.yml`](../.github/workflows/escritorio.yml) compila, mide y comprueba la aplicación, y guarda el instalador y el ejecutable durante 7 días. Se ejecuta en las ramas `feature/escritorio-*` y en las PR a `develop` que cambian la aplicación o los archivos que empaqueta. `npm run check` no necesita Rust, Blender ni navegador.
+El flujo [`escritorio.yml`](https://github.com/jesusjbriceno/invisible-engine/blob/v0.1.0/.github/workflows/escritorio.yml) compila, mide y comprueba la aplicación, y guarda el instalador y el ejecutable durante 7 días. Se ejecuta en las ramas `feature/escritorio-*` y en las PR a `develop` que cambian la aplicación o los archivos que empaqueta. `npm run check` no necesita Rust, Blender ni navegador.
