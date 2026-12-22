@@ -42,7 +42,7 @@ npm run capturar -- ruta/al/escenario.blend --simular --distancia 1.5
 | `--blender RUTA` | ver abajo | Ruta del ejecutable de Blender. |
 | `--ayuda` | | Muestra la ayuda. |
 
-Blender se localiza por `--blender`, después la variable de entorno `BLENDER`, después el `PATH` y al final las instalaciones habituales (Linux, macOS, Windows y WSL con Blender de Windows, convirtiendo las rutas con `wslpath`).
+Blender se localiza por `--blender`, después la variable de entorno `BLENDER`, después el `PATH` y al final las instalaciones habituales (Linux, macOS, Windows y WSL con Blender de Windows, convirtiendo las rutas con `wslpath`). Entre las instalaciones habituales se elige la versión más reciente; para usar otra, indícala con `--blender` o `BLENDER`.
 
 ## Cómo se detectan las posiciones
 
