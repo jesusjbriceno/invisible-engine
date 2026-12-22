@@ -36,6 +36,17 @@ test("la web no publica capturas locales, archivos privados ni fotografías", as
   assert.deepEqual(await listar(destino), ["LICENSE", "NOTICE", "visor.js"]);
 });
 
+test("la web no publica privados con mayúsculas ni carpetas privadas", async t => {
+  const base = await temporal(t);
+  const origen = path.join(base, "visor"), destino = path.join(base, "sitio");
+  for (const carpeta of ["x.privado", "escenarios/Local"]) await mkdir(path.join(origen, carpeta), { recursive: true });
+  for (const archivo of ["a.PRIVADO.json", "x.privado/e.json", "escenarios/Local/e.json", "visor.js"]) {
+    await writeFile(path.join(origen, archivo), "{}");
+  }
+  await construirWeb({ origen, destino });
+  assert.deepEqual(await listar(destino), ["LICENSE", "NOTICE", "visor.js"]);
+});
+
 test("cada página lleva su política de seguridad y autoriza solo sus scripts", async t => {
   const destino = path.join(await temporal(t), "sitio");
   await construirWeb({ destino });

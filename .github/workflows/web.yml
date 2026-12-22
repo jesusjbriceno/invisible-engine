@@ -5,9 +5,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: pages
-  cancel-in-progress: false
 jobs:
   construir:
     if: github.ref == 'refs/heads/main'
@@ -31,6 +28,9 @@ jobs:
           path: _site
   publicar:
     needs: construir
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

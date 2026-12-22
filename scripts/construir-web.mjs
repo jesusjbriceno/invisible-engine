@@ -27,7 +27,7 @@ export function protegerHtml(html) {
 async function copiar(origen, destino, relativa = "") {
   for (const entrada of await readdir(path.join(origen, relativa), { withFileTypes: true })) {
     const ruta = path.join(relativa, entrada.name);
-    if (PRIVADAS.has(ruta) || entrada.name.startsWith(".") || entrada.name.includes(".privado.")) continue;
+    if (PRIVADAS.has(ruta.toLowerCase()) || entrada.name.startsWith(".") || /\.privado(\.|$)/i.test(entrada.name)) continue;
     if (entrada.isDirectory()) {
       await copiar(origen, destino, ruta);
     } else if (entrada.isFile() && EXTENSIONES.has(path.extname(entrada.name))) {
