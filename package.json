@@ -13,7 +13,7 @@
     "capturar": "node scripts/capturar-blender.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --test",
-    "test:navegador": "node --test tests/navegador/visor.navegador.mjs tests/navegador/web.navegador.mjs",
+    "test:navegador": "node --test tests/navegador/visor.navegador.mjs tests/navegador/studio.navegador.mjs tests/navegador/web.navegador.mjs",
     "check": "node visor/compilar.mjs --check && npm run build && npm run typecheck && npm test"
   },
   "devDependencies": {
