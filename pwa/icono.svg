@@ -1,5 +1,10 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Invisible Engine Studio">
-  <rect width="512" height="512" fill="#111719"/>
-  <path fill="#a2eccb" d="M256 112 400 256 256 400 112 256Z"/>
-  <path fill="#111719" d="M256 184 328 256 256 328 184 256Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1254 1254" role="img" aria-label="Invisible Engine Studio">
+  <rect width="1254" height="1254" fill="#111719"/>
+  <g>
+    <path fill="#228567" d="M627 358 878 609V830H813V635L627 449 441 635V830H376V609Z"/>
+    <path fill="#a2eccb" d="M627 527 757 657V850L718 817V678L627 587 536 678V817L497 850V657Z"/>
+    <path fill="#a2eccb" d="M627 643 683 699V787H571V699Z"/>
+    <path fill="#1f725a" d="M571 786H683L771 862 627 1009 483 862Z"/>
+    <path fill="#a2eccb" fill-rule="evenodd" d="M627 128 1126 627 627 1126 128 627ZM627 248 248 627 627 1006 1006 627Z"/>
+  </g>
 </svg>
