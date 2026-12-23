@@ -105,7 +105,7 @@ function cargarStudio() {
     document: documento,
     URLSearchParams,
     NodeFilter: { SHOW_TEXT: 4 },
-    location: { search: "" },
+    location: { search: "", hostname: "localhost" },
     navigator: { language: "es-ES" },
     console,
     setTimeout() { return 0; },

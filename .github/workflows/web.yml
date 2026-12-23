@@ -22,7 +22,13 @@ jobs:
       - run: npm run check
       - run: npx playwright-core install --with-deps chromium-headless-shell
       - run: npm run test:navegador
-      - run: npm run construir:web
+      # Con PAGES_REDIRECT_URL, esta web solo lleva a la dirección nueva (docs/despliegue.md).
+      - if: vars.PAGES_REDIRECT_URL == ''
+        run: npm run construir:web
+      - if: vars.PAGES_REDIRECT_URL != ''
+        env:
+          DIRECCION: ${{ vars.PAGES_REDIRECT_URL }}
+        run: node scripts/construir-redireccion.mjs "$DIRECCION"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: _site

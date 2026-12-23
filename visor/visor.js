@@ -301,6 +301,9 @@ function mostrarError(error       ) {
   escribir("estado", () => t("Error al cargar el escenario: {motivo}", {motivo:error.message}));
 }
 
+// Quien recibe un escenario compartido viene a recorrerlo: Studio se ofrece solo en la portada.
+$("studio").hidden = new URLSearchParams(location.search).has("escenario");
+
 if (new URLSearchParams(location.search).has("abrir")) {
   const archivo = $("archivo")                    ;
   $("selector").hidden = false;

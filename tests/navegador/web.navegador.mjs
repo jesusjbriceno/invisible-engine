@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { construirRedireccion } from "../../scripts/construir-redireccion.mjs";
 import { construirWeb } from "../../scripts/construir-web.mjs";
 
 const BASE = "/invisible-engine/";
@@ -16,7 +17,7 @@ const TIPOS = {
   ".webmanifest": "application/manifest+json", ".woff2": "font/woff2",
   ".txt": "text/plain; charset=utf-8"
 };
-let destino, servidor, navegador, origen, sitioActual;
+let destino, servidor, navegador, origen, sitioActual, cacheHttp = "public, max-age=3600";
 
 before(async () => {
   destino = await mkdtemp(path.join(os.tmpdir(), "web-navegador-"));
@@ -36,7 +37,7 @@ before(async () => {
       const datos = await readFile(archivo);
       res.writeHead(200, {
         "Content-Type": TIPOS[path.extname(archivo)] ?? "application/octet-stream",
-        "Cache-Control": "public, max-age=3600"
+        "Cache-Control": cacheHttp
       });
       res.end(datos);
     } catch {
@@ -330,4 +331,41 @@ test("Web: volver a la versión en uso con un archivo ausente no pierde el modo 
   await pagina.reload();
   await pagina.waitForFunction(() => typeof ProyectoStudio === "object");
   assert.deepEqual(errores.filter(error => !/404/.test(error)), []);
+});
+
+test("Web: la redirección no interrumpe Studio y, al volver, lleva a la dirección nueva", async t => {
+  const redireccion = await mkdtemp(path.join(os.tmpdir(), "redireccion-"));
+  t.after(async () => {
+    sitioActual = destino;
+    cacheHttp = "public, max-age=3600";
+    await rm(redireccion, { recursive: true, force: true });
+  });
+  await construirRedireccion({ destino: redireccion, direccion: "https://engine.example.com" });
+  // La caché HTTP retrasaría el cambio como mucho lo que dure; aquí se prueba el service worker.
+  cacheHttp = "no-cache";
+
+  const contexto = await nuevoContexto(t);
+  await contexto.route("https://engine.example.com/**", ruta =>
+    ruta.fulfill({ contentType: "text/html", body: "<title>nueva</title>" }));
+  const { pagina } = await nuevaPagina(t, contexto);
+  await pagina.goto(origen + BASE + "studio/");
+  await esperarServiceWorker(pagina);
+
+  sitioActual = redireccion;
+  await pagina.evaluate(() => navigator.serviceWorker.getRegistration("/invisible-engine/").then(r => r.update()));
+  await esperar(pagina, async () => !!(await navigator.serviceWorker.getRegistration("/invisible-engine/")).waiting);
+  // Con la pestaña abierta, Studio sigue entero: también lo que se carga al recargar.
+  await pagina.reload();
+  assert.equal(await pagina.title(), "Invisible Engine · Studio");
+  await pagina.close();
+
+  const { pagina: vigia } = await nuevaPagina(t, contexto);
+  await vigia.goto(origen + "/estado");
+  await esperar(vigia, async () => !(await navigator.serviceWorker.getRegistration("/invisible-engine/")));
+  assert.deepEqual(await vigia.evaluate(() => caches.keys()), []);
+
+  for (const [antigua, nueva] of [["studio/", "/studio/"], ["?escenario=escenarios/galeria/escenario.json", "/?escenario=escenarios/galeria/escenario.json"]]) {
+    await vigia.goto(origen + BASE + antigua, { waitUntil: "commit" }).catch(() => {});
+    await vigia.waitForURL("https://engine.example.com" + nueva);
+  }
 });

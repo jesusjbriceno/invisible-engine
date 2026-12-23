@@ -11,7 +11,7 @@ const compactar = texto => texto.replace(/\s+/g, " ").trim();
 async function enIdioma(codigo) {
   const boton = { setAttribute(nombre, valor) { this[nombre] = valor; } };
   const contexto = vm.createContext({
-    URLSearchParams, NodeFilter: { SHOW_TEXT: 4 }, location: { search: "?idioma=" + codigo }, navigator: { language: "es" },
+    URLSearchParams, NodeFilter: { SHOW_TEXT: 4 }, location: { search: "?idioma=" + codigo, hostname: "localhost" }, navigator: { language: "es" },
     localStorage: { getItem: () => null },
     document: { documentElement: {}, body: { querySelectorAll: () => [] }, createTreeWalker: () => ({ nextNode: () => null }) }
   });
@@ -20,14 +20,21 @@ async function enIdioma(codigo) {
   return { ...contexto.Idioma, boton, html: contexto.document.documentElement };
 }
 
-test("elige el idioma por la dirección, la última elección y el navegador, en ese orden", () => {
-  assert.equal(elegirIdioma("?idioma=en", "es", "es-ES"), "en");
-  assert.equal(elegirIdioma("?escenario=a.json&idioma=es", "en", "en"), "es");
-  assert.equal(elegirIdioma("?idioma=fr", "en", "es-ES"), "en");
-  assert.equal(elegirIdioma("", "es", "en-GB"), "es");
-  for (const lengua of ["es", "es-MX", "ES-es", "ca", "gl-ES", "eu"]) assert.equal(elegirIdioma("", null, lengua), "es", lengua);
-  for (const lengua of ["en-US", "fr", "de-DE", "est"]) assert.equal(elegirIdioma("", "otro", lengua), "en", lengua);
-  assert.equal(elegirIdioma("", null, undefined), "es");
+test("elige el idioma por la dirección, la última elección, el dominio y el navegador, en ese orden", () => {
+  const LOCAL = "127.0.0.1";
+  assert.equal(elegirIdioma("?idioma=en", "es", "engine.example.es", "es-ES"), "en");
+  assert.equal(elegirIdioma("?escenario=a.json&idioma=es", "en", "engine.example.com", "en"), "es");
+  assert.equal(elegirIdioma("?idioma=fr", "en", LOCAL, "es-ES"), "en");
+  assert.equal(elegirIdioma("", "es", "engine.example.com", "en-GB"), "es");
+  assert.equal(elegirIdioma("", "en", "engine.example.es", "es-ES"), "en");
+  assert.equal(elegirIdioma("", null, "engine.example.es", "en-US"), "es");
+  assert.equal(elegirIdioma("", null, "engine.example.com", "es-ES"), "en");
+  // Los demás dominios, una dirección IP o un archivo local dejan elegir al navegador.
+  for (const dominio of [LOCAL, "", "localhost", "example.org", "com.example.io", "es"]) {
+    for (const lengua of ["es", "es-MX", "ES-es", "ca", "gl-ES", "eu"]) assert.equal(elegirIdioma("", null, dominio, lengua), "es", dominio + " " + lengua);
+    for (const lengua of ["en-US", "fr", "de-DE", "est"]) assert.equal(elegirIdioma("", "otro", dominio, lengua), "en", dominio + " " + lengua);
+  }
+  assert.equal(elegirIdioma("", null, LOCAL, undefined), "es");
 });
 
 test("cada traducción conserva los datos de la plantilla", () => {
