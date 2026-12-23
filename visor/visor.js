@@ -32,9 +32,16 @@ iniciarIdioma($("idioma"), () => {
   for (const [id, texto] of textos) $(id).textContent = texto();
 });
 
-async function iniciar(escenario           ) {
-  document.title = escenario.titulo + " · Invisible Engine";
-  document.querySelector("h1") .textContent = escenario.titulo;
+// Los que vienen con el visor. Se traducen; en los demás, los textos son de quien los escribió.
+const EJEMPLOS = ["escenarios/sala/escenario.json", "escenarios/galeria/escenario.json"];
+
+async function iniciar(escenario           , propio = true) {
+  const texto = (original        ) => propio ? original : t(original);
+  function titular() {
+    document.title = texto(escenario.titulo) + " · Invisible Engine";
+    document.querySelector("h1") .textContent = texto(escenario.titulo);
+  }
+  titular();
   let testing = false;
   const cache = crearCache(async src => {
     const image = new Image();
@@ -68,7 +75,7 @@ async function iniciar(escenario           ) {
     $(grupo).append(el);
     return el;
   }
-  for (const [id,n] of nodos) {
+  const rotulos = nodos.map(([id,n]) => {
     const [x,y] = punto(id);
     for (const vecino of Object.values(n.salidas)) {
       if (id > vecino && Object.values(escenario.nodos[vecino].salidas).includes(id)) continue;
@@ -76,34 +83,36 @@ async function iniciar(escenario           ) {
       svg("paths","line",{x1:x,y1:y,x2,y2,class:"camino"});
     }
     svg("nodes","circle",{cx:x,cy:y,r:5,class:"nodo"});
-    svg("nodes","text",{x,y:y+18,"text-anchor":"middle","font-size":10,class:"rotulo"}).textContent = n.nombre;
-  }
+    return svg("nodes","text",{x,y:y+18,"text-anchor":"middle","font-size":10,class:"rotulo"});
+  });
   const hotspots = (escenario.cartelas ?? []).map(c => {
     const boton = document.createElement("button");
     boton.className = "obra";
     boton.hidden = true;
-    boton.setAttribute("aria-label", c.titulo);
     boton.setAttribute("aria-haspopup","dialog");
     const [left,top,width,height] = c.rect.map(v => v*100+"%");
     Object.assign(boton.style,{left,top,width,height});
     function abrir() {
       if (boton.hidden || card.open) return;
-      $("obraTitulo").textContent = c.titulo;
-      $("textoCartela").textContent = c.texto;
+      $("obraTitulo").textContent = texto(c.titulo);
+      $("textoCartela").textContent = texto(c.texto);
       card.showModal();
     }
     boton.onclick = e => { if (!e.detail || (e                ).pointerType !== "touch") abrir(); };
     $("cartelas").append(boton);
-    return { boton, abrir, vista:c.vista };
+    return { boton, abrir, vista:c.vista, titulo:c.titulo };
   });
   function refresh() {
+    titular();
+    rotulos.forEach((rotulo, i) => { rotulo.textContent = texto(nodos[i][1].nombre); });
+    for (const h of hotspots) h.boton.setAttribute("aria-label", texto(h.titulo));
     const { pose, ocupado: busy, error } = controlador.estado;
     const nodo = escenario.nodos[pose.nodo];
     const medir = $("run")                     ;
     medir.disabled = busy || testing || Object.keys(nodo.vistas).length !== 4;
     medir.title = Object.keys(nodo.vistas).length === 4 ? "" : t("La prueba necesita cuatro vistas");
     const rumbo = headings[pose.rumbo/90];
-    const etiqueta = nodo.nombre+" · "+t(rumbo);
+    const etiqueta = texto(nodo.nombre)+" · "+t(rumbo);
     const estado = $("estado");
     estado.classList.remove("cargando");
     estado.classList.toggle("error", Boolean(error));
@@ -111,7 +120,7 @@ async function iniciar(escenario           ) {
     $("pos").textContent = "X "+nodo.xy[0]+" m · Y "+nodo.xy[1]+" m · "+pose.rumbo+"°";
     $("marker").setAttribute("transform","translate("+punto(pose.nodo).join(" ")+") rotate("+pose.rumbo+")");
     $("map").setAttribute("aria-label",etiqueta);
-    base.alt = t("Vista desde {nombre} hacia el {rumbo}", {nombre:nodo.nombre,rumbo:rumbo.toLowerCase()});
+    base.alt = t("Vista desde {nombre} hacia el {rumbo}", {nombre:texto(nodo.nombre),rumbo:rumbo.toLowerCase()});
     for (const b of buttons) b.disabled = busy || testing || !controlador.destino(acciones[b.dataset.key ]);
     for (const h of hotspots) h.boton.hidden = busy || testing || h.vista.nodo !== pose.nodo || h.vista.rumbo !== pose.rumbo;
     $("pista").hidden = !hotspots.some(h => !h.boton.hidden);
@@ -291,7 +300,8 @@ async function cargar() {
   if (!rutaEscenarioPermitida(response.url, location.href)) {
     throw new Error("Escenario fuera del mismo origen");
   }
-  await iniciar(preparar(await response.json(), response.url));
+  const ejemplo = EJEMPLOS.some(e => new URL(e, location.href).href === response.url);
+  await iniciar(preparar(await response.json(), response.url), !ejemplo);
 }
 
 function mostrarError(error       ) {

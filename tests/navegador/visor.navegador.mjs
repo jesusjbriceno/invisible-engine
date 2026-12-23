@@ -4,6 +4,7 @@ import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import { readFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { crearServidor } from "../../servir-visor.mjs";
 
@@ -401,4 +402,69 @@ test("La portada del visor lleva a Studio; un escenario compartido, no", async t
   assert.equal(await selector.pagina.locator("#studio").isVisible(), true);
   const compartido = await abrir(t, { ruta: "/index.html?escenario=escenarios/galeria/escenario.json" });
   assert.equal(await compartido.pagina.locator("#studio").isVisible(), false);
+});
+
+// Todo lo que se lee en el visor, también para un lector de pantalla.
+const textosDelVisor = pagina => pagina.evaluate(() => {
+  const textos = [document.title];
+  const recorrido = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (recorrido.nextNode()) if (!recorrido.currentNode.parentElement.closest("script,#idioma")) textos.push(recorrido.currentNode.data);
+  for (const elemento of document.querySelectorAll("[aria-label],[title],[alt]")) {
+    if (elemento.id !== "idioma") for (const a of ["aria-label", "title", "alt"]) textos.push(elemento.getAttribute(a) ?? "");
+  }
+  return textos.join("\n");
+});
+
+test("Los ejemplos se ven enteros en inglés y vuelven al español sin recargar", async t => {
+  for (const [ejemplo, titulo, lugares, inicio] of [
+    ["sala", "Room tour", ["Entrance", "Hall", "East wing", "Painting", "West wing"], ["Entrance", "Entrada"]],
+    ["galeria", "Green gallery", ["Threshold", "Corner", "Viewpoint"], ["Threshold", "Umbral"]]
+  ]) {
+    const { pagina, errores } = await abrir(t, { ruta: "/index.html?escenario=escenarios/" + ejemplo + "/escenario.json", locale: "en-US" });
+    await estadoEs(pagina, inicio[0] + " · North");
+    assert.equal(await pagina.textContent("h1"), titulo);
+    assert.equal(await pagina.title(), titulo + " · Invisible Engine");
+    assert.deepEqual((await pagina.locator("#nodes text").allTextContents()).sort(), [...lugares].sort());
+    assert.match(await pagina.locator("#base").getAttribute("alt"), new RegExp("^View from " + inicio[0] + " facing north$"));
+    const manifiesto = await pagina.evaluate(ruta => fetch(ruta).then(r => r.json()), "escenarios/" + ejemplo + "/escenario.json");
+    const originales = [manifiesto.titulo, ...Object.values(manifiesto.nodos).map(n => n.nombre), ...(manifiesto.cartelas ?? []).flatMap(c => [c.titulo, c.texto])];
+    const encimados = await pagina.evaluate(() => {
+      const cajas = [...document.querySelectorAll("#nodes text")].map(e => [e.textContent, e.getBoundingClientRect()]);
+      return cajas.flatMap(([a, x], i) => cajas.slice(i + 1)
+        .filter(([, y]) => x.left < y.right + 3 && y.left < x.right + 3 && x.top < y.bottom && y.top < x.bottom).map(([b]) => a + "/" + b));
+    });
+    assert.deepEqual(encimados, []);
+    const visibles = await textosDelVisor(pagina);
+    for (const original of originales) assert.ok(!visibles.includes(original), original);
+
+    await pagina.click("#idioma");
+    await estadoEs(pagina, inicio[1] + " · Norte");
+    assert.equal(await pagina.textContent("h1"), manifiesto.titulo);
+    assert.equal(await pagina.title(), manifiesto.titulo + " · Invisible Engine");
+    assert.deepEqual(await pagina.locator("#nodes text").allTextContents(), Object.values(manifiesto.nodos).map(n => n.nombre));
+    assert.deepEqual(errores, []);
+  }
+});
+
+test("La cartela del ejemplo se lee en inglés", async t => {
+  const { pagina } = await abrir(t, { locale: "en-US" });
+  await estadoEs(pagina, "Entrance · North");
+  for (const lugar of ["Hall", "Painting"]) {
+    await pagina.keyboard.press("ArrowUp");
+    await estadoEs(pagina, lugar + " · North");
+  }
+  await pagina.getByRole("button", { name: "Study in red" }).click();
+  assert.equal(await pagina.textContent("#obraTitulo"), "Study in red");
+  assert.match(await pagina.textContent("#textoCartela"), /^Two planes of colour /);
+});
+
+test("Un escenario propio se muestra como se escribió, aunque use las mismas palabras", async t => {
+  const { pagina } = await abrir(t, {
+    ruta: "/index.html?escenario=escenarios/propio/escenario.json", locale: "en-US",
+    preparar: p => p.route("**/escenarios/propio/**", ruta => ruta.fulfill({
+      path: fileURLToPath(new URL("../../visor/escenarios/sala/" + new URL(ruta.request().url()).pathname.split("/propio/")[1], import.meta.url))
+    }))
+  });
+  await estadoEs(pagina, "Entrada · North");
+  assert.equal(await pagina.textContent("h1"), "Recorrido por la sala");
 });

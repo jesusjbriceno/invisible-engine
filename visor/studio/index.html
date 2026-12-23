@@ -45,10 +45,17 @@ img{display:block;max-width:100%}
 .fichero:focus-within{outline:3px solid var(--foco);outline-offset:3px}
 header{border-top:4px solid var(--yellow);border-bottom:1px solid var(--ink);padding:12px 32px;display:flex;align-items:center;gap:20px;justify-content:space-between;flex-wrap:wrap}
 .herramientas{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-@media(min-width:1100px){.herramientas{flex:1}.menu{margin-inline:auto}}
 .menu{position:relative}
 .menu>summary{display:none}
 .menu>nav{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sitio{display:flex;align-items:center;gap:10px}
+#visor{display:inline-flex;align-items:center;min-height:44px;color:inherit;font-weight:600;text-underline-offset:5px}
+#visor:hover{text-decoration-thickness:3px;text-decoration-color:var(--yellow)}
+/* Las acciones del proyecto, centradas; el visor y el idioma, a la derecha, junto a Recorrer. */
+@media(min-width:851px){.herramientas,.menu{flex:1}.sitio{margin-left:auto;padding-left:22px}}
+@media(min-width:1181px){#reset{margin-left:auto}}
+/* Si no caben junto a la marca, bajan enteras a su propia fila. */
+@media(min-width:851px) and (max-width:1180px){.herramientas{flex-basis:100%}header button{padding-inline:11px}}
 .banda{background:var(--yellow);border-bottom:1px solid var(--ink);padding:14px 32px;display:flex;align-items:center;justify-content:space-between;gap:8px 32px;flex-wrap:wrap;--foco:var(--ink)}
 .banda .titulo{background:transparent!important;border-width:0 0 1px!important;border-color:rgb(36 43 70 / .6)!important;padding:2px 0!important;font-size:clamp(25px,2.4vw,34px);width:min(480px,100%)}
 .banda output{color:var(--ink);font-weight:600;font-size:15px}
@@ -119,7 +126,7 @@ dialog .pri{color:var(--pri-fg)}
 .tour .panel{display:none!important}
 .tour .mesa{padding:20px 24px 32px}
 .tour .escena{max-width:100%}
-@media(max-width:1000px){main{grid-template-columns:minmax(0,1fr) 340px}.mesa{padding:20px}}
+@media(max-width:1000px){main{grid-template-columns:minmax(0,1fr) 340px}.mesa{padding:20px}[role=tablist]{grid-template-columns:repeat(3,auto)}}
 @media(max-width:850px){
 header{padding:10px 16px;gap:8px}
 header .marca{font-size:16px;gap:7px;line-height:1.1}
@@ -132,6 +139,8 @@ header .pri,.menu>summary{padding-inline:11px;white-space:nowrap}
 .menu>summary::-webkit-details-marker{display:none}
 .menu>nav{position:absolute;z-index:5;right:0;top:52px;display:grid;gap:8px;padding:12px;width:min(230px,calc(100vw - 32px));background:var(--bg);border:1px solid var(--line);box-shadow:4px 4px 0 var(--sombra)}
 .menu>nav button{width:100%;text-align:left}
+.sitio{display:grid;gap:8px;margin-top:4px;padding-top:12px;border-top:1px solid var(--line)}
+#visor{padding-inline:14px}
 #idioma::after{content:" · " attr(title)}
 .banda{padding:10px 16px 12px}
 .banda .titulo{font-size:clamp(22px,6vw,28px);width:100%}
@@ -162,7 +171,7 @@ Engine <b>Studio</b></span></div>
   <div class="herramientas">
     <details class="menu edit" id="menuProyecto" open>
       <summary>Proyecto</summary>
-      <nav class="acciones" aria-label="Proyecto"><button id="reset">Nuevo</button><button id="open">Abrir</button><button id="save">Guardar proyecto</button><button id="exportar">Exportar escenario</button><button id="idioma" lang="en" title="English" aria-label="EN · English">EN</button></nav>
+      <nav class="acciones" aria-label="Proyecto"><button id="reset">Nuevo</button><button id="open">Abrir</button><button id="save">Guardar proyecto</button><button id="exportar">Exportar escenario</button><span class="sitio"><a id="visor" href="../index.html">Ir al visor</a><button id="idioma" lang="en" title="English" aria-label="EN · English">EN</button></span></nav>
     </details>
     <button id="preview" class="pri">▶ Recorrer</button>
   </div>
@@ -601,6 +610,8 @@ function estadoAutoguardado(estado){
  $('status').classList.toggle('warning',estado.aviso)
  anunciar(estado.mensaje)
 }
+// Abierto como archivo, el navegador no deja cargar el visor.
+$('visor').hidden=location.protocol==='file:'
 const menuProyecto=$('menuProyecto')
 const mqMovil=matchMedia('(max-width:850px)')
 const ajustarMenu=()=>{menuProyecto.open=!mqMovil.matches}

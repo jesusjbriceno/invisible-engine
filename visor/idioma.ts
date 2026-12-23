@@ -112,6 +112,7 @@ export const INGLES: Record<string, string> = {
   "Falta la vista {rumbo} de {nombre}.": "The {rumbo} view of {nombre} is missing.",
 
   // Studio: contenido inicial y avisos
+  "Ir al visor": "Go to viewer",
   "Mi primer mapa": "My first map",
   "Entrada": "Entrance",
   "Posición {n}": "Position {n}",
@@ -185,6 +186,20 @@ export const INGLES: Record<string, string> = {
     "views must use the keys 0, 1, 2 and 3 with embedded JPG, PNG, WebP or AVIF images",
   "el inicio debe ser una posición existente y un rumbo entre 0 y 3": "the start must be an existing position and a heading from 0 to 3",
   "cada camino debe unir dos posiciones vecinas existentes": "each path must join two existing neighbouring positions",
+
+  // Visor: escenarios de ejemplo. Solo se traducen los que vienen con el visor.
+  "Recorrido por la sala": "Room tour",
+  "Centro": "Hall",
+  "Ala este": "East wing",
+  "Cuadro": "Painting",
+  "Ala oeste": "West wing",
+  "Estudio en rojo": "Study in red",
+  "Dos planos de color se superponen sobre un fondo rojo. La pieza marca la pared norte de la sala.":
+    "Two planes of colour overlap on a red background. The piece marks the north wall of the room.",
+  "Galería verde": "Green gallery",
+  "Umbral": "Threshold",
+  "Esquina": "Corner",
+  "Mirador": "Viewpoint",
 
   // Visor
   "Abrir escenario": "Open scenario",
