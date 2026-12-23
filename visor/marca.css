@@ -1,0 +1,72 @@
+/*
+ * Tokens y fuentes de la marca de Invisible Engine.
+ * Procedencia: packages/brand/tokens.css y packages/brand/fonts.css del
+ * repositorio invisible-universe (universo-invisible.es, rama develop).
+ * Paleta del producto: amarillo #f5d34e, azul tinta
+ * #242b46 y celeste #c7e5ec, y blanco papel #fffdf8. Sin coral.
+ * Las fuentes variables se autoalojan en visor/fuentes/ con licencia SIL OFL 1.1.
+ */
+@font-face {
+  font-family: "DM Sans Variable";
+  font-weight: 100 1000;
+  font-style: normal;
+  font-display: swap;
+  src: url("fuentes/dm-sans-latin-wght-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Space Grotesk Variable";
+  font-weight: 300 700;
+  font-style: normal;
+  font-display: swap;
+  src: url("fuentes/space-grotesk-latin-wght-normal.woff2") format("woff2");
+}
+
+:root {
+  --ink: #242b46;
+  --yellow: #f5d34e;
+  --paper: #fffdf8;
+  --blue: #c7e5ec;
+  --muted-ink: #50566b;
+  --muted-2: #626578;
+  --muted-3: #555b6d;
+  --ink-10: rgb(36 43 70 / 0.1);
+  --ink-13: rgb(36 43 70 / 0.13);
+  --ink-14: rgb(36 43 70 / 0.14);
+  --ink-19: rgb(36 43 70 / 0.19);
+  --ink-23: rgb(36 43 70 / 0.23);
+  --ink-25: rgb(36 43 70 / 0.25);
+  --ink-32: rgb(36 43 70 / 0.31);
+  --body: "DM Sans Variable", "DM Sans", system-ui, sans-serif;
+  --display: "Space Grotesk Variable", "Space Grotesk", system-ui, sans-serif;
+}
+
+.claro {
+  --bg: var(--paper);
+  --fg: var(--ink);
+  --line: var(--ink);
+  --soft: rgb(36 43 70 / 0.23);
+  --muted: var(--muted-ink);
+  --pri: var(--ink);
+  --pri-fg: var(--paper);
+  --sel: var(--yellow);
+  --sel-fg: var(--ink);
+  --foco: var(--ink);
+  --sombra: var(--yellow);
+  --dots: rgb(36 43 70 / 0.25);
+  --mapa: var(--blue);
+}
+.oscuro {
+  --bg: var(--ink);
+  --fg: var(--paper);
+  --line: rgb(255 253 248 / 0.55);
+  --soft: rgb(255 253 248 / 0.25);
+  --muted: #d3d5dd;
+  --pri: var(--yellow);
+  --pri-fg: var(--ink);
+  --sel: var(--yellow);
+  --sel-fg: var(--ink);
+  --foco: var(--yellow);
+  --sombra: var(--blue);
+  --dots: rgb(255 253 248 / 0.25);
+  --mapa: #1b2138;
+}

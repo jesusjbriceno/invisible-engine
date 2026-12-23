@@ -60,10 +60,10 @@ async function iniciar(escenario           ) {
     for (const vecino of Object.values(n.salidas)) {
       if (id > vecino && Object.values(escenario.nodos[vecino].salidas).includes(id)) continue;
       const [x2,y2] = punto(vecino);
-      svg("paths","line",{x1:x,y1:y,x2,y2,stroke:"#8c8d80","stroke-width":3});
+      svg("paths","line",{x1:x,y1:y,x2,y2,class:"camino"});
     }
-    svg("nodes","circle",{cx:x,cy:y,r:5,fill:"#56655a"});
-    svg("nodes","text",{x,y:y+18,"text-anchor":"middle","font-size":10}).textContent = n.nombre;
+    svg("nodes","circle",{cx:x,cy:y,r:5,class:"nodo"});
+    svg("nodes","text",{x,y:y+18,"text-anchor":"middle","font-size":10,class:"rotulo"}).textContent = n.nombre;
   }
   const hotspots = (escenario.cartelas ?? []).map(c => {
     const boton = document.createElement("button");
@@ -91,7 +91,10 @@ async function iniciar(escenario           ) {
     medir.title = Object.keys(nodo.vistas).length === 4 ? "" : "La prueba necesita cuatro vistas";
     const rumbo = headings[pose.rumbo/90];
     const etiqueta = nodo.nombre+" · "+rumbo;
-    $("estado").textContent = etiqueta + (error ? " · Error de carga. Puedes reintentar el paso." : "");
+    const estado = $("estado");
+    estado.classList.remove("cargando");
+    estado.classList.toggle("error", Boolean(error));
+    estado.textContent = etiqueta + (error ? " · Error de carga. Puedes reintentar el paso." : "");
     $("pos").textContent = "X "+nodo.xy[0]+" m · Y "+nodo.xy[1]+" m · "+pose.rumbo+"°";
     $("marker").setAttribute("transform","translate("+punto(pose.nodo).join(" ")+") rotate("+pose.rumbo+")");
     $("map").setAttribute("aria-label",etiqueta);
@@ -273,12 +276,16 @@ async function cargar() {
 }
 
 function mostrarError(error       ) {
-  $("estado").textContent = "Error al cargar el escenario: " + error.message;
+  const estado = $("estado");
+  estado.classList.remove("cargando");
+  estado.classList.add("error");
+  estado.textContent = "Error al cargar el escenario: " + error.message;
 }
 
 if (new URLSearchParams(location.search).has("abrir")) {
   const archivo = $("archivo")                    ;
   $("selector").hidden = false;
+  $("estado").classList.remove("cargando");
   $("estado").textContent = "Selecciona el escenario exportado desde Studio.";
   archivo.onchange = async () => {
     const fichero = archivo.files?.[0];

@@ -24,7 +24,9 @@ test("la web incluye visor, Studio, ejemplos y licencias", async t => {
   await construirWeb({ destino });
   const archivos = await listar(destino);
   for (const esperado of ["index.html", "visor.js", "visor.css", "motor.js", "studio/index.html", "studio/edicion.js",
-    "escenarios/sala/escenario.json", "escenarios/galeria/vistas/umbral-0.svg", "LICENSE", "NOTICE"]) {
+    "escenarios/sala/escenario.json", "escenarios/galeria/vistas/umbral-0.svg", "LICENSE", "NOTICE",
+    "marca.css", "fuentes/dm-sans-latin-wght-normal.woff2", "fuentes/space-grotesk-latin-wght-normal.woff2",
+    "fuentes/DM-Sans-OFL.txt", "fuentes/Space-Grotesk-OFL.txt"]) {
     assert.ok(archivos.includes(esperado), esperado);
   }
   assert.deepEqual(archivos.filter(a => /\.(ts|mjs)$/.test(a) || a.startsWith("escenarios/local")), []);
@@ -62,6 +64,7 @@ test("cada página lleva su política de seguridad y autoriza solo sus scripts",
     assert.ok(html.indexOf(csp) < html.search(/<(script|link|style)\b/), "la política va antes que cualquier recurso");
     assert.match(csp, /default-src 'none'.*connect-src 'self'.*form-action 'none'/);
     assert.match(csp, /manifest-src 'self'; worker-src 'self'/);
+    assert.match(csp, /font-src 'self'/);
     assert.doesNotMatch(csp, /frame-ancestors/);
     const scriptSrc = /script-src ([^;]+)/.exec(csp)[1];
     assert.doesNotMatch(scriptSrc, /unsafe/);

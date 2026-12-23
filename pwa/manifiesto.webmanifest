@@ -7,8 +7,8 @@
   "start_url": "studio/",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#111719",
-  "theme_color": "#a2eccb",
+  "background_color": "#fffdf8",
+  "theme_color": "#242b46",
   "icons": [
     {
       "src": "iconos/icono.svg",
