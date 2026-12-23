@@ -51,6 +51,9 @@ test("solo main publica y despliega, y lo hace después de comprobar la imagen",
   assert.doesNotMatch(ci, /packages: write|secrets\.|docker push/);
   assert.match(flujo, /publicar:\n    if: github\.ref == 'refs\/heads\/main'/);
   assert.match(flujo, /desplegar:\n    needs: publicar/);
+  // El nombre del entorno tiene que ser el que la guía pide crear: si no, los secretos llegan vacíos.
+  const [, entorno] = flujo.match(/environment:\n      name: (\S+)/);
+  assert.ok((await leer("docs/despliegue.md")).includes("crea `" + entorno + "`"), entorno);
   assert.ok(flujo.indexOf("comprobar-imagen\n        with") < flujo.indexOf("docker push"));
   for (const paso of ["probar-imagen.mjs", "exit-code: '1'"]) assert.ok(accion.includes(paso), paso);
   // Acciones de terceros fijadas por commit.

@@ -18,7 +18,7 @@ Si falla el paso 3, repite solo ese trabajo desde GitHub: si la imagen ya está 
 
 Solo publica la ejecución más reciente de `main`: repetir una antigua no devuelve producción a su código. Para eso, consulta [Volver a una versión anterior](#volver-a-una-versión-anterior).
 
-Mientras no configures el entorno `Producción`, el paso 3 se omite con un aviso. Si lo dejas a medias, falla e indica qué falta.
+Mientras no configures el entorno `Production`, el paso 3 se omite con un aviso. Si lo dejas a medias, falla e indica qué falta.
 
 | Etiqueta | Uso |
 | --- | --- |
@@ -33,9 +33,9 @@ Mientras no configures el entorno `Producción`, el paso 3 se omite con un aviso
 | Dominio | Coolify → *Domains*, y Cloudflare → *DNS* | `engine.example.com` |
 | `ENGINE_IMAGE_TAG` | Coolify → variables del recurso | `latest` |
 | `SITE_INDEXABLE` | Coolify → variables del recurso | `false` |
-| `SITE_URL` | GitHub → entorno `Producción`, **variable** | `https://engine.example.com` |
-| `COOLIFY_WEBHOOK_URL` | GitHub → entorno `Producción`, **secreto** | ver [`.env.example`](../.env.example) |
-| `COOLIFY_API_TOKEN` | GitHub → entorno `Producción`, **secreto** | ver [`.env.example`](../.env.example) |
+| `SITE_URL` | GitHub → entorno `Production`, **variable** | `https://engine.example.com` |
+| `COOLIFY_WEBHOOK_URL` | GitHub → entorno `Production`, **secreto** | ver [`.env.example`](../.env.example) |
+| `COOLIFY_API_TOKEN` | GitHub → entorno `Production`, **secreto** | ver [`.env.example`](../.env.example) |
 
 `.env.example` reúne los nombres con datos de ejemplo. Git ignora cualquier otro archivo `.env*`; no guardes valores reales en el repositorio.
 
@@ -58,7 +58,7 @@ Mientras no configures el entorno `Producción`, el paso 3 se omite con un aviso
 
 ## 3. GitHub: el entorno
 
-En *Settings → Environments*, crea `Producción` (con acento), limita su despliegue a la rama `main` y añade:
+En *Settings → Environments*, crea `Production`. En *Deployment branches and tags* elige *Selected branches and tags* y añade `main`: con *Protected branches only* y sin ramas protegidas, podría desplegar cualquiera. Después añade:
 
 - **Variable** `SITE_URL`: la dirección pública, sin barra final.
 - **Secreto** `COOLIFY_WEBHOOK_URL`: aparece en *Webhooks*, dentro del recurso de Coolify. Es la de este recurso, no la de la web, y debe empezar por `https://`.
