@@ -26,7 +26,7 @@ Las próximas entregas, cada una con su propia PR a `develop`:
 1. Captura automática desde Blender por línea de comandos. Hecha.
 2. Controlador del visor sin DOM, caché de imágenes limitada y pruebas de navegador. Hecha.
 3. [Publicar el visor y Studio online](#studio-online). Hecho en la versión 0.2.0.
-4. Convertir Studio en una aplicación web instalable (PWA). El guardado automático del borrador ya está hecho.
+4. Convertir Studio en una aplicación web instalable (PWA). Hecha: instalable, utilizable sin conexión y con actualizaciones al cerrar todas las pestañas.
 5. Permitir que Studio abra escenarios v1, incluidas las capturas de Blender.
 6. Complemento de Blender: primero la captura automática y después el recorrido manual.
 
@@ -53,7 +53,7 @@ Studio y el visor son páginas estáticas: se pueden usar desde una dirección w
 
 1. **Publicación** en GitHub Pages, desde `main`, con una política de seguridad equivalente a la del servidor local.
 2. **Guardado automático.** Hecho. Studio guarda el borrador en el dispositivo para no perderlo al cerrar la pestaña.
-3. **PWA.** Pendiente: instalable y utilizable sin conexión.
+3. **PWA.** Hecha: Studio y el visor se instalan como aplicación web y funcionan sin conexión tras la primera visita. Las actualizaciones esperan a que se cierren todas las pestañas.
 
 Studio debe seguir abriéndose como archivo local. El servidor y el comando de captura se mantienen para desarrollo y para quien prefiera la línea de comandos.
 

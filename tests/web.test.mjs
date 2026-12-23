@@ -6,6 +6,11 @@ import os from "node:os";
 import path from "node:path";
 import { construirWeb } from "../scripts/construir-web.mjs";
 
+const PWA = [
+  "iconos/icono-180.png", "iconos/icono-192.png", "iconos/icono-512-adaptable.png",
+  "iconos/icono-512.png", "iconos/icono.svg", "manifest.webmanifest", "registro.js", "sw.js"
+];
+
 async function temporal(t) {
   const base = await mkdtemp(path.join(os.tmpdir(), "web-"));
   t.after(() => rm(base, { recursive: true, force: true }));
@@ -33,7 +38,7 @@ test("la web no publica capturas locales, archivos privados ni fotografías", as
     await writeFile(path.join(origen, archivo), "{}");
   }
   await construirWeb({ origen, destino });
-  assert.deepEqual(await listar(destino), ["LICENSE", "NOTICE", "visor.js"]);
+  assert.deepEqual(await listar(destino), ["LICENSE", "NOTICE", ...PWA, "visor.js"].sort());
 });
 
 test("la web no publica privados con mayúsculas ni carpetas privadas", async t => {
@@ -44,7 +49,7 @@ test("la web no publica privados con mayúsculas ni carpetas privadas", async t 
     await writeFile(path.join(origen, archivo), "{}");
   }
   await construirWeb({ origen, destino });
-  assert.deepEqual(await listar(destino), ["LICENSE", "NOTICE", "visor.js"]);
+  assert.deepEqual(await listar(destino), ["LICENSE", "NOTICE", ...PWA, "visor.js"].sort());
 });
 
 test("cada página lleva su política de seguridad y autoriza solo sus scripts", async t => {
@@ -56,6 +61,7 @@ test("cada página lleva su política de seguridad y autoriza solo sus scripts",
     assert.ok(csp, pagina);
     assert.ok(html.indexOf(csp) < html.search(/<(script|link|style)\b/), "la política va antes que cualquier recurso");
     assert.match(csp, /default-src 'none'.*connect-src 'self'.*form-action 'none'/);
+    assert.match(csp, /manifest-src 'self'; worker-src 'self'/);
     assert.doesNotMatch(csp, /frame-ancestors/);
     const scriptSrc = /script-src ([^;]+)/.exec(csp)[1];
     assert.doesNotMatch(scriptSrc, /unsafe/);

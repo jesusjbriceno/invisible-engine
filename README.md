@@ -8,6 +8,8 @@ Motor web experimental para visitar espacios con fotografías o renders. Cada po
 
 Sin instalar nada: [Studio](https://jesusjbriceno.github.io/invisible-engine/studio/), [sala original](https://jesusjbriceno.github.io/invisible-engine/) y [galería verde](https://jesusjbriceno.github.io/invisible-engine/?escenario=escenarios/galeria/escenario.json). Studio procesa las fotos en tu navegador y no las envía a ningún servidor. Además, guarda el borrador automáticamente en el dispositivo cuando el navegador lo permite; si no está disponible, guarda el borrador antes de cerrar la pestaña.
 
+También puedes instalar Studio como aplicación web (PWA) desde el navegador («Instalar aplicación» en Chrome o Edge, «Añadir a pantalla de inicio» en Safari) y usarla sin conexión después de la primera visita. La aplicación instalada abre Studio y su ámbito cubre también el visor. La instalación y el modo sin conexión solo existen en la web construida con `npm run construir:web`, no en las páginas fuente ni abriendo el HTML como archivo. Las actualizaciones se descargan en segundo plano y no se aplican hasta que cierras todas las pestañas abiertas de la aplicación; al volver a abrirla ya usan la versión nueva.
+
 ## Probar en local
 
 Descarga el código de una [versión publicada](https://github.com/jesusjbriceno/invisible-engine/releases) o clona el repositorio. Con Node.js 24 desde la raíz, y sin instalar dependencias, ejecuta `node servir-visor.mjs`. El servidor escucha en `127.0.0.1:8174` por defecto. Para probar desde la red local, ejecuta `VISOR_HOST=0.0.0.0 node servir-visor.mjs` solo en una red de confianza.
