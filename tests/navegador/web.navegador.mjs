@@ -2,27 +2,41 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { construirWeb } from "../../scripts/construir-web.mjs";
 
 const BASE = "/invisible-engine/";
-const TIPOS = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml" };
-let destino, servidor, navegador, origen;
+const TIPOS = {
+  ".html": "text/html", ".js": "text/javascript", ".css": "text/css",
+  ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png",
+  ".webmanifest": "application/manifest+json"
+};
+let destino, servidor, navegador, origen, sitioActual;
 
 before(async () => {
   destino = await mkdtemp(path.join(os.tmpdir(), "web-navegador-"));
   await construirWeb({ destino });
+  sitioActual = destino;
   servidor = http.createServer(async (req, res) => {
     try {
       const { pathname } = new URL(req.url, "http://localhost");
+      if (pathname === "/estado") {
+        res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+        res.end('<!doctype html><meta charset="utf-8"><title>estado</title>');
+        return;
+      }
       if (!pathname.startsWith(BASE)) throw Error();
       const ruta = pathname.slice(BASE.length);
-      const archivo = path.join(destino, ruta === "" || ruta.endsWith("/") ? ruta + "index.html" : ruta);
+      const archivo = path.join(sitioActual, ruta === "" || ruta.endsWith("/") ? ruta + "index.html" : ruta);
       const datos = await readFile(archivo);
-      res.writeHead(200, { "Content-Type": TIPOS[path.extname(archivo)] ?? "application/octet-stream" });
+      res.writeHead(200, {
+        "Content-Type": TIPOS[path.extname(archivo)] ?? "application/octet-stream",
+        "Cache-Control": "public, max-age=3600"
+      });
       res.end(datos);
     } catch {
       res.writeHead(404);
@@ -41,9 +55,13 @@ after(async () => {
   if (destino) await rm(destino, { recursive: true, force: true });
 });
 
-async function abrir(t, ruta) {
+async function nuevoContexto(t) {
   const contexto = await navegador.newContext();
   t.after(() => contexto.close());
+  return contexto;
+}
+
+async function nuevaPagina(t, contexto) {
   const pagina = await contexto.newPage();
   pagina.setDefaultTimeout(10_000);
   const errores = [];
@@ -52,9 +70,25 @@ async function abrir(t, ruta) {
   pagina.on("console", m => {
     if (m.type() === "error" && !m.location().url.endsWith("/favicon.ico")) errores.push(m.text());
   });
-  await pagina.goto(origen + BASE + ruta);
+  t.after(() => pagina.close().catch(() => {}));
   return { pagina, errores };
 }
+
+async function abrir(t, ruta) {
+  const contexto = await nuevoContexto(t);
+  const { pagina, errores } = await nuevaPagina(t, contexto);
+  await pagina.goto(origen + BASE + ruta);
+  return { pagina, errores, contexto };
+}
+
+const esperarServiceWorker = pagina =>
+  pagina.waitForFunction(async () => {
+    const registro = await navigator.serviceWorker.ready;
+    return !!navigator.serviceWorker.controller && !!registro.active &&
+      registro.active.state === "activated" && !registro.waiting && !registro.installing;
+  });
+
+const versionDe = sw => /const VERSION = "([^"]+)";/.exec(sw)?.[1];
 
 for (const [nombre, ruta] of [["sala", ""], ["galería", "?escenario=escenarios/galeria/escenario.json"]]) {
   test(`Web: la ${nombre} se recorre bajo la subruta`, async t => {
@@ -79,4 +113,143 @@ test("Web: Studio arranca y la política bloquea scripts ajenos", async t => {
     return window.ajeno === true;
   });
   assert.equal(ejecutado, false);
+});
+
+test("Web sin conexión: sala, galería y Studio tras la primera visita", async t => {
+  const contexto = await nuevoContexto(t);
+  const { pagina, errores } = await nuevaPagina(t, contexto);
+  await pagina.goto(origen + BASE);
+  await esperarServiceWorker(pagina);
+  await pagina.locator('button[data-key="ArrowUp"]:enabled').waitFor();
+
+  await contexto.setOffline(true);
+
+  await pagina.reload();
+  const avanzarSala = pagina.locator('button[data-key="ArrowUp"]:enabled');
+  await avanzarSala.waitFor();
+  const inicial = await pagina.getAttribute("#marker", "transform");
+  await avanzarSala.click();
+  await pagina.waitForFunction(antes => document.getElementById("marker").getAttribute("transform") !== antes, inicial);
+
+  await pagina.goto(origen + BASE + "?escenario=escenarios/galeria/escenario.json");
+  await pagina.locator('button[data-key="ArrowUp"]:enabled').waitFor();
+
+  await pagina.goto(origen + BASE + "studio/");
+  await pagina.waitForFunction(() => typeof ProyectoStudio === "object");
+  assert.deepEqual(errores, []);
+});
+
+test("Web sin conexión: Studio restaura el borrador guardado automáticamente", async t => {
+  const contexto = await nuevoContexto(t);
+  const { pagina, errores } = await nuevaPagina(t, contexto);
+  await pagina.goto(origen + BASE + "studio/");
+  await esperarServiceWorker(pagina);
+  await pagina.waitForFunction(() => !document.body.inert);
+
+  await pagina.locator("#title").fill("Borrador sin red");
+  await pagina.locator("#title").press("Tab");
+  await pagina.waitForFunction(() => document.getElementById("status").textContent.includes("Borrador guardado automáticamente"));
+
+  await contexto.setOffline(true);
+  await pagina.reload();
+  await pagina.waitForFunction(() => document.getElementById("status").textContent.includes("Borrador restaurado"));
+  assert.equal(await pagina.inputValue("#title"), "Borrador sin red");
+  assert.equal(await pagina.evaluate(() => dirty), true);
+  assert.deepEqual(errores, []);
+});
+
+test("Web: una actualización espera a cerrar las pestañas y conserva cachés de otros proyectos", async t => {
+  const base = await mkdtemp(path.join(os.tmpdir(), "web-actualizacion-"));
+  t.after(() => rm(base, { recursive: true, force: true }));
+  const origenCopia = path.join(base, "origen");
+  await cp(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "visor"), origenCopia, { recursive: true });
+  const sitio1 = path.join(base, "sitio-1"), sitio2 = path.join(base, "sitio-2");
+  await construirWeb({ origen: origenCopia, destino: sitio1 });
+  const version1 = versionDe(await readFile(path.join(sitio1, "sw.js"), "utf8"));
+  sitioActual = sitio1;
+  t.after(() => { sitioActual = destino; });
+
+  const contexto = await nuevoContexto(t);
+  const { pagina, errores } = await nuevaPagina(t, contexto);
+  await pagina.goto(origen + BASE + "studio/");
+  await esperarServiceWorker(pagina);
+  assert.equal(await pagina.title(), "Invisible Engine · Studio");
+  await pagina.evaluate(async () => {
+    const cache = await caches.open("otro-proyecto-v1");
+    await cache.put("/otro-proyecto/dato", new Response("conservar"));
+  });
+
+  const estudio = await readFile(path.join(origenCopia, "studio", "index.html"), "utf8");
+  await writeFile(path.join(origenCopia, "studio", "index.html"),
+    estudio.replace("<title>Invisible Engine · Studio</title>", "<title>Invisible Engine · Studio v2</title>"));
+  const portada = await readFile(path.join(origenCopia, "index.html"), "utf8");
+  await writeFile(path.join(origenCopia, "index.html"),
+    portada.replace("<h1>Invisible Engine</h1>", "<h1>Invisible Engine v2</h1>"));
+  await construirWeb({ origen: origenCopia, destino: sitio2 });
+  const version2 = versionDe(await readFile(path.join(sitio2, "sw.js"), "utf8"));
+  assert.notEqual(version2, version1);
+  sitioActual = sitio2;
+
+  await pagina.evaluate(() => navigator.serviceWorker.getRegistration("/invisible-engine/").then(r => r.update()));
+  await pagina.waitForFunction(async () => {
+    const registro = await navigator.serviceWorker.getRegistration("/invisible-engine/");
+    return !!(registro && registro.waiting);
+  });
+  assert.equal(await pagina.title(), "Invisible Engine · Studio");
+  await pagina.reload();
+  assert.equal(await pagina.title(), "Invisible Engine · Studio");
+  const indiceConPestanaAbierta = await pagina.evaluate(() => fetch("index.html").then(r => r.text()));
+  assert.doesNotMatch(indiceConPestanaAbierta, /Invisible Engine v2/);
+
+  await pagina.close();
+  const estado = await nuevaPagina(t, contexto);
+  await estado.pagina.goto(origen + "/estado");
+  await estado.pagina.waitForFunction(async ({ nuevo, viejo }) => {
+    const registro = await navigator.serviceWorker.getRegistration("/invisible-engine/");
+    if (!registro || !registro.active || registro.waiting || registro.installing) return false;
+    const claves = await caches.keys();
+    return claves.includes("invisible-engine-web-" + nuevo) && !claves.includes("invisible-engine-web-" + viejo);
+  }, { nuevo: version2, viejo: version1 });
+  const cachesFinales = await estado.pagina.evaluate(async () => {
+    const claves = await caches.keys();
+    const cache = await caches.open("otro-proyecto-v1");
+    const respuesta = await cache.match("/otro-proyecto/dato");
+    return { claves, texto: respuesta ? await respuesta.text() : null };
+  });
+  assert.ok(cachesFinales.claves.includes("otro-proyecto-v1"));
+  assert.equal(cachesFinales.texto, "conservar");
+
+  const nueva = await nuevaPagina(t, contexto);
+  await nueva.pagina.goto(origen + BASE + "studio/");
+  assert.equal(await nueva.pagina.title(), "Invisible Engine · Studio v2");
+  assert.deepEqual(errores, []);
+  assert.deepEqual(estado.errores, []);
+  assert.deepEqual(nueva.errores, []);
+});
+
+test("Web: no se instala si falta un archivo o no es de la misma versión", async t => {
+  const base = await mkdtemp(path.join(os.tmpdir(), "web-incompleta-"));
+  t.after(() => rm(base, { recursive: true, force: true }));
+  t.after(() => { sitioActual = destino; });
+  for (const caso of ["ausente", "antiguo"]) {
+    const sitio = path.join(base, caso);
+    await construirWeb({ destino: sitio });
+    const archivo = path.join(sitio, "NOTICE");
+    if (caso === "ausente") await rm(archivo);
+    else await writeFile(archivo, "versión anterior");
+    sitioActual = sitio;
+    const { pagina } = await abrir(t, "studio/");
+    const final = await pagina.evaluate(async () => {
+      const registro = await navigator.serviceWorker.register("../sw.js", { scope: "../" });
+      const sw = registro.installing ?? registro.waiting ?? registro.active;
+      if (!sw) return "redundant";
+      while (!["redundant", "activated"].includes(sw.state)) {
+        await new Promise(resolve => sw.addEventListener("statechange", resolve, { once: true }));
+      }
+      return sw.state;
+    }).catch(() => "redundant");
+    assert.equal(final, "redundant", caso);
+    assert.deepEqual(await pagina.evaluate(() => caches.keys()), [], caso);
+    assert.equal(await pagina.evaluate(() => typeof ProyectoStudio), "object", caso);
+  }
 });

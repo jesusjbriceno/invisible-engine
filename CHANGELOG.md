@@ -3,6 +3,7 @@
 ## Sin publicar
 
 - Studio guarda automáticamente el borrador, con sus fotos, en el dispositivo y lo recupera al volver a abrirlo. Con varias pestañas abiertas solo guarda la primera. Si el navegador no permite guardar o coordinar las pestañas (por ejemplo, por HTTP en la red local), Studio avisa y sigue funcionando. Si el borrador guardado está dañado, conserva una copia. Conviene descargar el proyecto como copia: el navegador puede borrar sus datos.
+- La web publicada se puede instalar como aplicación (PWA) y usar sin conexión: Studio, la sala y la galería quedan guardados tras la primera visita. Las actualizaciones se aplican solo al cerrar todas las pestañas de la aplicación y respetan las cachés de otros proyectos del mismo origen. El service worker no guarda fotos ni borradores, que siguen en IndexedDB. Las páginas fuente de `visor/`, `servir-visor.mjs` y `file://` siguen sin service worker.
 
 ## 0.2.0 - 2026-12-22
 
