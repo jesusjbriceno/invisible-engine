@@ -9,16 +9,17 @@ const ROOT_POR_DEFECTO = fileURLToPath(new URL("./visor/", import.meta.url));
 export const HOST_POR_DEFECTO = "127.0.0.1";
 export const PUERTO_POR_DEFECTO = 8174;
 
-const BINARIOS = new Set(["image/jpeg", "image/png", "image/webp"]);
+const BINARIOS = new Set(["image/jpeg", "image/png", "image/webp", "font/woff2"]);
 const types = new Map(Object.entries({
   ".html": "text/html", ".js": "text/javascript", ".css": "text/css",
   ".json": "application/json", ".svg": "image/svg+xml",
-  ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"
+  ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp",
+  ".woff2": "font/woff2"
 }));
 
 function construirCsp(hashesScript = []) {
   const scriptSrc = ["'self'", ...hashesScript].join(" ");
-  return `default-src 'none'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`;
+  return `default-src 'none'; script-src ${scriptSrc}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'`;
 }
 
 function cabecerasSeguridad(csp) {

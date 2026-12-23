@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { cspDeHtml } from "../servir-visor.mjs";
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const EXTENSIONES = new Set([".html", ".js", ".css", ".json", ".svg"]);
+const EXTENSIONES = new Set([".html", ".js", ".css", ".json", ".svg", ".woff2", ".txt"]);
 // Capturas y pruebas del equipo: nunca se publican.
 const PRIVADAS = new Set([path.join("escenarios", "local")]);
 // Orígenes de la PWA y su ruta dentro de la web publicada.
@@ -35,7 +35,8 @@ function prefijoRelativo(ruta) {
 export function protegerHtml(html, prefijo = "") {
   const marca = /<meta charset="utf-8">/i;
   if (!marca.test(html)) throw new Error('La página no contiene <meta charset="utf-8">');
-  // Los navegadores no admiten frame-ancestors en una etiqueta meta.
+  // Los navegadores no admiten frame-ancestors en una etiqueta meta. La política
+  // incluye font-src 'self' para las fuentes alojadas que se copian con la web.
   const csp = cspDeHtml(html).replace(/ frame-ancestors [^;]*;/, "");
   const pwa =
     `<link rel="manifest" href="${prefijo}manifest.webmanifest">` +

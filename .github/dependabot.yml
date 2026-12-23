@@ -1,6 +1,11 @@
 version: 2
 updates:
   - package-ecosystem: github-actions
+    directories: [/, /.github/actions/comprobar-imagen]
+    schedule:
+      interval: weekly
+    target-branch: develop
+  - package-ecosystem: docker
     directory: /
     schedule:
       interval: weekly

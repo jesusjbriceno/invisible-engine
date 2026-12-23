@@ -1,6 +1,6 @@
 {
   "name": "invisible-engine",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
@@ -10,6 +10,7 @@
   "scripts": {
     "build": "node visor/compilar.mjs",
     "construir:web": "node scripts/construir-web.mjs",
+    "probar:imagen": "node scripts/probar-imagen.mjs",
     "capturar": "node scripts/capturar-blender.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --test",

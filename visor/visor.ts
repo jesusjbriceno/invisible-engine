@@ -1,6 +1,7 @@
 import { crearCache } from "./cache.js";
 import { crearControlador } from "./controlador.js";
 import type { Paso } from "./controlador.js";
+import { iniciarIdioma, t } from "./idioma.js";
 import { imagenDe, preparar, rutaEscenarioPermitida } from "./motor.js";
 import type { Accion, Escenario } from "./motor.js";
 
@@ -18,6 +19,18 @@ const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>("button[
 const card = $("cartela") as HTMLDialogElement;
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 type TouchSample = {down:number,up:number,source:"botón"|"escena"};
+
+// Textos que dependen del estado: se guardan como función para repintarlos en otro idioma.
+const textos = new Map<string, () => string>();
+function escribir(id: string, texto: () => string) {
+  textos.set(id, texto);
+  $(id).textContent = texto();
+}
+let refrescar = () => {};
+iniciarIdioma($("idioma"), () => {
+  refrescar();
+  for (const [id, texto] of textos) $(id).textContent = texto();
+});
 
 async function iniciar(escenario: Escenario) {
   document.title = escenario.titulo + " · Invisible Engine";
@@ -60,10 +73,10 @@ async function iniciar(escenario: Escenario) {
     for (const vecino of Object.values(n.salidas)) {
       if (id > vecino && Object.values(escenario.nodos[vecino].salidas).includes(id)) continue;
       const [x2,y2] = punto(vecino);
-      svg("paths","line",{x1:x,y1:y,x2,y2,stroke:"#8c8d80","stroke-width":3});
+      svg("paths","line",{x1:x,y1:y,x2,y2,class:"camino"});
     }
-    svg("nodes","circle",{cx:x,cy:y,r:5,fill:"#56655a"});
-    svg("nodes","text",{x,y:y+18,"text-anchor":"middle","font-size":10}).textContent = n.nombre;
+    svg("nodes","circle",{cx:x,cy:y,r:5,class:"nodo"});
+    svg("nodes","text",{x,y:y+18,"text-anchor":"middle","font-size":10,class:"rotulo"}).textContent = n.nombre;
   }
   const hotspots = (escenario.cartelas ?? []).map(c => {
     const boton = document.createElement("button");
@@ -88,24 +101,29 @@ async function iniciar(escenario: Escenario) {
     const nodo = escenario.nodos[pose.nodo];
     const medir = $("run") as HTMLButtonElement;
     medir.disabled = busy || testing || Object.keys(nodo.vistas).length !== 4;
-    medir.title = Object.keys(nodo.vistas).length === 4 ? "" : "La prueba necesita cuatro vistas";
+    medir.title = Object.keys(nodo.vistas).length === 4 ? "" : t("La prueba necesita cuatro vistas");
     const rumbo = headings[pose.rumbo/90];
-    const etiqueta = nodo.nombre+" · "+rumbo;
-    $("estado").textContent = etiqueta + (error ? " · Error de carga. Puedes reintentar el paso." : "");
+    const etiqueta = nodo.nombre+" · "+t(rumbo);
+    const estado = $("estado");
+    estado.classList.remove("cargando");
+    estado.classList.toggle("error", Boolean(error));
+    estado.textContent = error ? t("{lugar} · Error de carga. Puedes reintentar el paso.", {lugar:etiqueta}) : etiqueta;
     $("pos").textContent = "X "+nodo.xy[0]+" m · Y "+nodo.xy[1]+" m · "+pose.rumbo+"°";
     $("marker").setAttribute("transform","translate("+punto(pose.nodo).join(" ")+") rotate("+pose.rumbo+")");
     $("map").setAttribute("aria-label",etiqueta);
-    base.alt = "Vista desde "+nodo.nombre+" hacia el "+rumbo.toLowerCase();
+    base.alt = t("Vista desde {nombre} hacia el {rumbo}", {nombre:nodo.nombre,rumbo:rumbo.toLowerCase()});
     for (const b of buttons) b.disabled = busy || testing || !controlador.destino(acciones[b.dataset.key!]);
     for (const h of hotspots) h.boton.hidden = busy || testing || h.vista.nodo !== pose.nodo || h.vista.rumbo !== pose.rumbo;
     $("pista").hidden = !hotspots.some(h => !h.boton.hidden);
-    $("pista").textContent = $("pista").hidden ? "" : "Toca la obra para leer su cartela.";
+    $("pista").textContent = $("pista").hidden ? "" : t("Toca la obra para leer su cartela.");
   }
+  textos.delete("estado");
+  refrescar = refresh;
   $('toggle').onclick=()=>{
     const map=$('map');
     map.hidden=!map.hidden;
     $('toggle').setAttribute('aria-expanded',String(!map.hidden));
-    $('toggle').textContent=map.hidden?'Mostrar minimapa':'Ocultar minimapa';
+    escribir('toggle',()=>t(map.hidden?'Mostrar minimapa':'Ocultar minimapa'));
   };
   async function animar({ accion, giro, vista, intermedia }: Paso, touchStart?: TouchSample) {
     const total = giro ? Number(duration.value) : 150;
@@ -190,7 +208,7 @@ async function iniciar(escenario: Escenario) {
   function firstView(ms:number, method:string){
     first.ms=Math.round(ms);
     first.method=method;
-    $('first').textContent='Primera vista · '+first.ms+' ms desde el inicio de navegación ('+method+')';
+    escribir('first',()=>t('Primera vista · {ms} ms desde el inicio de navegación ({motivo})',{ms:first.ms!,motivo:method}));
   }
   if(typeof PerformanceObserver!=='undefined' && PerformanceObserver.supportedEntryTypes.includes('element')){
     const observer=new PerformanceObserver(list=>{
@@ -199,30 +217,33 @@ async function iniciar(escenario: Escenario) {
     });
     observer.observe({type:'element',buffered:true});
   }
-  base.decode().then(()=>requestAnimationFrame(()=>requestAnimationFrame(t=>{
-    if(first.ms===null)firstView(t,'estimación tras decodificar y dar tiempo a pintar');
+  base.decode().then(()=>requestAnimationFrame(()=>requestAnimationFrame(cuadro=>{
+    if(first.ms===null)firstView(cuadro,'estimación tras decodificar y dar tiempo a pintar');
   }))).catch(()=>{});
   const touches:{ms:number,gestureMs:number,releaseToFrameMs:number,source:string,mode:string,duration:number}[]=[];
   function captureMotion(start?:TouchSample){
     if(start===undefined)return;
     const variant=mode.value, length=Number(duration.value);
-    requestAnimationFrame(t=>{
-      const ms=Math.round(t-start.down);
+    requestAnimationFrame(cuadro=>{
+      const ms=Math.round(cuadro-start.down);
       const gestureMs=Math.round(start.up-start.down);
-      const releaseToFrameMs=Math.round(t-start.up);
+      const releaseToFrameMs=Math.round(cuadro-start.up);
       touches.push({ms,gestureMs,releaseToFrameMs,source:start.source,mode:variant,duration:length});
-      $('latency').textContent=start.source+' · Gesto '+gestureMs+' ms · Desde soltar hasta el primer fotograma estimado '+releaseToFrameMs+' ms';
+      escribir('latency',()=>t('{motivo} · Gesto {gesto} ms · Desde soltar hasta el primer fotograma estimado {ms} ms',{motivo:start.source,gesto:gestureMs,ms:releaseToFrameMs}));
     });
   }
   const laps:{lap:number,views:number,heapBytes:number|null}[]=[];
   const runButton=$('run') as HTMLButtonElement;
   let interrupted=false;
   document.addEventListener('visibilitychange',()=>{if(testing && document.hidden)interrupted=true;});
+  let vuelta=()=>'';
   function sample(lap:number){
     const heapBytes=(performance as Performance & {memory?:{usedJSHeapSize:number}}).memory?.usedJSHeapSize??null;
-    laps.push({lap,views:cache.tamano,heapBytes});
-    $('memory').textContent='Vuelta '+lap+'/20 · '+cache.tamano+' vistas en caché · '+
-      (heapBytes===null?'heap JS no disponible':(heapBytes/1048576).toFixed(1)+' MiB de heap JS');
+    const views=cache.tamano;
+    laps.push({lap,views,heapBytes});
+    vuelta=()=>t('Vuelta {n}/20 · {vistas} vistas en caché · {motivo}',{n:lap,vistas:views,
+      motivo:heapBytes===null?'heap JS no disponible':t('{mib} MiB de heap JS',{mib:(heapBytes/1048576).toFixed(1)})});
+    escribir('memory',vuelta);
   }
   runButton.onclick=async()=>{
     if(testing || controlador.estado.ocupado)return;
@@ -245,9 +266,10 @@ async function iniciar(escenario: Escenario) {
       const warm=laps.slice(1);
       const counts=warm.map(s=>s.views);
       const heap=warm.flatMap(s=>s.heapBytes===null?[]:[s.heapBytes/1048576]);
-      $('memory').textContent+=' · Vueltas 1–20: caché '+Math.min(...counts)+'–'+Math.max(...counts)+' vistas'+
-        (heap.length?', heap JS '+Math.min(...heap).toFixed(1)+'–'+Math.max(...heap).toFixed(1)+' MiB.':'.');
-    }catch{$('memory').textContent+=' · Prueba interrumpida.';}
+      const minimo=Math.min(...counts), maximo=Math.max(...counts);
+      escribir('memory',()=>vuelta()+' · '+t('Vueltas 1–20: caché {minimo}–{maximo} vistas',{minimo,maximo})+
+        (heap.length?', '+t('heap JS {minimo}–{maximo} MiB',{minimo:Math.min(...heap).toFixed(1),maximo:Math.max(...heap).toFixed(1)}):'')+'.');
+    }catch{escribir('memory',()=>vuelta()+' · '+t('Prueba interrumpida.'));}
     finally{testing=false;runButton.disabled=false;mode.disabled=false;duration.disabled=false;refresh();}
   };
   $('save').onclick=()=>{
@@ -273,13 +295,17 @@ async function cargar() {
 }
 
 function mostrarError(error: Error) {
-  $("estado").textContent = "Error al cargar el escenario: " + error.message;
+  const estado = $("estado");
+  estado.classList.remove("cargando");
+  estado.classList.add("error");
+  escribir("estado", () => t("Error al cargar el escenario: {motivo}", {motivo:error.message}));
 }
 
 if (new URLSearchParams(location.search).has("abrir")) {
   const archivo = $("archivo") as HTMLInputElement;
   $("selector").hidden = false;
-  $("estado").textContent = "Selecciona el escenario exportado desde Studio.";
+  $("estado").classList.remove("cargando");
+  escribir("estado", () => t("Selecciona el escenario exportado desde Studio."));
   archivo.onchange = async () => {
     const fichero = archivo.files?.[0];
     if (!fichero) return;

@@ -2,6 +2,14 @@
 
 ## Sin publicar
 
+## 0.4.0 - 2026-12-23
+
+- Studio y el visor adoptan la identidad visual de Universo Invisible (dirección C, «Mesa de trabajo»): paleta amarilla, azul tinta y celeste y blanca; fuentes DM Sans y Space Grotesk autoalojadas con sus licencias, precargadas sin conexión y servidas con su tipo MIME; icono Umbral en tinta; y manifiesto con colores coherentes. La política de seguridad incluye `font-src 'self'`.
+- Studio organiza la edición en pestañas accesibles Posición, Imágenes y Pendientes. El banco de imágenes y la guía de captura pasan a Imágenes; las vistas parciales y la lista de pendientes, a Pendientes. El aviso de foto vertical o cuadrada abre la guía en su pestaña y en móvil las acciones del proyecto se agrupan en el menú Proyecto. Se corrige el espacio visible entre el título y el banco de imágenes, entre la ayuda y el encabezado de pendientes y entre este y sus botones.
+- El visor aplica la misma identidad visual, con el minimapa fuera de la foto en móvil y la escena 16/9 intacta para no desplazar las cartelas. Los diálogos, estados vacíos, avisos y errores se estilan con el mismo sistema, con contraste AA, foco visible, objetivos de 44 px y respeto a prefers-reduced-motion sin alterar la transición de giro.
+- Studio y el visor se pueden desplegar como imagen de nginx sin root, con `/healthz`, cabeceras de seguridad e indexación desactivada por defecto. GitHub Actions la prueba, la analiza con Trivy, la publica en GHCR desde `main` y avisa a Coolify. La guía está en `docs/despliegue.md`.
+- Studio y el visor están en español y en inglés. El botón «EN»/«ES» cambia el idioma al momento, sin perder el trabajo, y recuerda la elección. La primera vez se usa el idioma del navegador, y `?idioma=en` o `?idioma=es` lo fijan en un enlace. Los nombres, las cartelas y el formato de los archivos no cambian.
+
 ## 0.3.0 - 2026-12-23
 
 - Studio guarda automáticamente el borrador, con sus fotos, en el dispositivo y lo recupera al volver a abrirlo. Con varias pestañas abiertas solo guarda la primera. Si el navegador no permite guardar o coordinar las pestañas (por ejemplo, por HTTP en la red local), Studio avisa y sigue funcionando. Si el borrador guardado está dañado, conserva una copia. Conviene descargar el proyecto como copia: el navegador puede borrar sus datos.

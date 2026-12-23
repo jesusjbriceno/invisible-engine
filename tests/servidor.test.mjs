@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { crearServidor, resolverConfiguracion } from "../servir-visor.mjs";
 
 const SCRIPT_STUDIO = '\nconsole.log("studio")\n';
-const CSP_BASE = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
+const CSP_BASE = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
 const CABECERAS_SEGURIDAD = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
@@ -126,6 +126,19 @@ test("Sirve imágenes externas con su tipo y sin charset", async t => {
     assert.equal(res.body, "imagen");
     assertCabeceras(res.headers);
   }
+});
+
+test("Sirve fuentes woff2 con su tipo y sin charset", async t => {
+  const { base, root } = await crearFixture();
+  t.after(() => rm(base, { recursive: true, force: true }));
+  const server = await conServidor(t, root);
+  await writeFile(path.join(root, "fuente.woff2"), "woff2");
+  const res = await pedir(server, "/fuente.woff2");
+  assert.equal(res.status, 200);
+  assert.equal(res.headers["content-type"], "font/woff2");
+  assert.equal(res.body, "woff2");
+  assertCabeceras(res.headers);
+  assert.match(res.headers["content-security-policy"], /font-src 'self'/);
 });
 
 test("Extensión desconocida, directorio y ruta inexistente devuelven 404 vacío con cabeceras", async t => {

@@ -1,0 +1,142 @@
+name: Imagen
+# Publica en GHCR la misma imagen que se prueba y analiza aquí, y avisa a Coolify.
+# Guía: docs/despliegue.md
+on:
+  push:
+    branches: [main]
+    # Las entradas de la imagen (scripts/clave-contenido.mjs) y lo que la despliega.
+    paths:
+      - .dockerignore
+      - Dockerfile
+      - LICENSE
+      - NOTICE
+      - deploy/**
+      - package-lock.json
+      - package.json
+      - pwa/**
+      - scripts/**
+      - servir-visor.mjs
+      - visor/**
+      - .github/actions/comprobar-imagen/**
+      - .github/workflows/imagen.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+# De una en una y sin cancelar a las que esperan: publicar y desplegar no se solapan.
+concurrency:
+  group: imagen
+  queue: max
+  cancel-in-progress: false
+jobs:
+  publicar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+    outputs:
+      clave: ${{ steps.comprobar.outputs.clave }}
+      huella: ${{ steps.publicar.outputs.huella }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - id: comprobar
+        uses: ./.github/actions/comprobar-imagen
+        with:
+          imagen: invisible-engine:candidata
+      - id: publicar
+        name: Publicar en GHCR
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Repetir una ejecución antigua devolvería producción a su código.
+          ultima=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/imagen.yml/runs?branch=main" --jq '[.workflow_runs[].run_number] | max')
+          [[ $ultima =~ ^[0-9]+$ ]] || { echo "::error::No se ha podido saber cuál es la última ejecución"; exit 1; }
+          if (( ultima > GITHUB_RUN_NUMBER )); then
+            echo "::warning title=Ejecución superada::La $ultima es más reciente; esta no publica ni despliega."
+            exit 0
+          fi
+          imagen="ghcr.io/${GITHUB_REPOSITORY,,}"
+          version="v$(node -p 'require("./package.json").version')"
+          publicar() { docker tag invisible-engine:candidata "$imagen:$1" && docker push "$imagen:$1"; }
+          # El commit y la versión no cambian una vez publicados: sirven para volver atrás.
+          publicar_si_falta() {
+            local huella
+            huella=$(node scripts/huella-publicada.mjs "$1")
+            if [ -n "$huella" ]; then echo "::notice::$1 ya estaba publicada; se conserva"; else publicar "$1"; fi
+          }
+          echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          publicar_si_falta "sha-${GITHUB_SHA::7}"
+          publicar_si_falta "$version"
+          publicar latest
+          huella=$(docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$imagen:latest" | sed -n 's/.*@//p' | head -n 1)
+          [ -n "$huella" ] || { echo "::error::Docker no ha dado la huella de la imagen publicada"; exit 1; }
+          echo "huella=$huella" >> "$GITHUB_OUTPUT"
+  desplegar:
+    needs: publicar
+    if: needs.publicar.outputs.huella != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    environment:
+      name: Production
+      url: ${{ vars.SITE_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - id: aviso
+        name: Avisar a Coolify
+        env:
+          COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
+          COOLIFY_WEBHOOK_URL: ${{ secrets.COOLIFY_WEBHOOK_URL }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HUELLA: ${{ needs.publicar.outputs.huella }}
+          CLAVE: ${{ needs.publicar.outputs.clave }}
+        run: |
+          set -euo pipefail
+          # Coolify descarga latest: si ya es otra imagen, la despliega quien la publicó.
+          actual=$(node scripts/huella-publicada.mjs latest)
+          if [ "$actual" != "$HUELLA" ]; then
+            echo "::warning title=Ejecución superada::latest ya es otra imagen; esta ejecución no despliega."
+            exit 0
+          fi
+          if [ -z "$COOLIFY_API_TOKEN$COOLIFY_WEBHOOK_URL$SITE_URL" ]; then
+            echo "::notice title=Sin despliegue::La imagen está publicada. Falta configurar el entorno Production (docs/despliegue.md)."
+            exit 0
+          fi
+          for nombre in COOLIFY_API_TOKEN COOLIFY_WEBHOOK_URL SITE_URL; do
+            if [ -z "${!nombre}" ]; then echo "::error::Falta $nombre en el entorno Production"; exit 1; fi
+          done
+          # Al repetir, puede que solo fallara la comprobación: no hace falta otro corte.
+          if (( GITHUB_RUN_ATTEMPT > 1 )) && LIMITE="${LIMITE:-10000}" node scripts/esperar-despliegue.mjs; then
+            echo "::notice::La imagen ya estaba en marcha; no se vuelve a avisar a Coolify"
+            exit 0
+          fi
+          # POST: Coolify responde 405 a un GET. Sin reintentos: repetirlo pondría
+          # en cola un segundo despliegue, con otra interrupción.
+          # Sin mostrar el error de curl, que incluiría la dirección de Coolify.
+          codigo=$(curl -s --proto '=https' --max-time 30 --output /dev/null --write-out '%{http_code}' --request POST \
+            --header "Authorization: Bearer $COOLIFY_API_TOKEN" "$COOLIFY_WEBHOOK_URL") || codigo="error $? de curl"
+          [[ $codigo == 2?? ]] || { echo "::error::Coolify no ha aceptado el aviso: $codigo"; exit 1; }
+          echo "enviado=true" >> "$GITHUB_OUTPUT"
+      - name: Comprobar la dirección pública
+        if: steps.aviso.outputs.enviado == 'true'
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+          CLAVE: ${{ needs.publicar.outputs.clave }}
+        run: node scripts/esperar-despliegue.mjs

@@ -1,0 +1,33 @@
+# Recurso «Docker Compose» de Coolify para Invisible Engine (Studio y visor).
+#
+# Va en el mismo proyecto de Coolify que la web de Universo Invisible, como un
+# segundo recurso que lee este repositorio. Pasos completos: docs/despliegue.md.
+#
+# Solo imagen: Coolify la descarga en cada despliegue y no construye nada.
+# ENGINE_IMAGE_TAG fija otra etiqueta para volver a una versión anterior desde
+# Coolify, sin tocar Git.
+#
+# El dominio se define en Coolify (Domains → servicio `engine`) y no se escribe
+# aquí: SERVICE_URL_ENGINE_8080 solo le dice a Coolify qué servicio lo recibe y en
+# qué puerto. Sin `ports:`, porque el tráfico entra por el proxy de Coolify,
+# y sin `container_name`, porque Coolify nombra los contenedores.
+
+services:
+  engine:
+    image: ghcr.io/jesusjbriceno/invisible-engine:${ENGINE_IMAGE_TAG:-latest}
+    pull_policy: always
+    restart: unless-stopped
+    environment:
+      # Variable de Coolify: propone un dominio y luego refleja el de Domains. El
+      # valor es la ruta. La imagen no la lee.
+      SERVICE_URL_ENGINE_8080: /
+      # Solo el texto exacto `true` permite la indexación. Cambiarlo pide volver a
+      # desplegar, nunca reconstruir la imagen.
+      SITE_INDEXABLE: ${SITE_INDEXABLE:-false}
+    healthcheck:
+      # Mismo sondeo que la imagen; /healthz responde `ok <clave de contenido>`.
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3

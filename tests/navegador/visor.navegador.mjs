@@ -44,7 +44,7 @@ after(async () => {
 });
 
 async function abrir(t, { ruta = "/index.html", preparar, ...opciones } = {}) {
-  const contexto = await navegador.newContext({ viewport: { width: 1000, height: 900 }, ...opciones });
+  const contexto = await navegador.newContext({ locale: "es-ES", viewport: { width: 1000, height: 900 }, ...opciones });
   t.after(() => contexto.close());
   const pagina = await contexto.newPage();
   pagina.setDefaultTimeout(10_000);
@@ -262,4 +262,110 @@ test("Studio arranca sin errores por HTTP y como archivo local", async t => {
     assert.equal(await pagina.title(), titulo);
     assert.deepEqual(errores, []);
   }
+});
+
+test("Visor: móvil sin desbordamiento, escena 16/9 y minimapa fuera de la foto", async t => {
+  for (const ancho of [320, 390, 850]) {
+    const { pagina, errores } = await abrir(t, {
+      ruta: "/index.html?escenario=escenarios/galeria/escenario.json",
+      viewport: { width: ancho, height: 844 }
+    });
+    await estadoEs(pagina, "Umbral · Norte");
+    const medidas = await pagina.evaluate(() => {
+      const visor = document.querySelector(".visor").getBoundingClientRect();
+      const mapa = document.getElementById("map").getBoundingClientRect();
+      return {
+        documento: document.documentElement.scrollWidth,
+        cuerpo: document.body.scrollWidth,
+        ventana: innerWidth,
+        ratio: visor.width / visor.height,
+        visorAbajo: visor.bottom,
+        visorDerecha: visor.right,
+        mapaArriba: mapa.top,
+        mapaIzquierda: mapa.left
+      };
+    });
+    assert.ok(medidas.documento <= medidas.ventana && medidas.cuerpo <= medidas.ventana,
+      "sin desbordamiento a " + ancho + ": " + JSON.stringify(medidas));
+    assert.ok(Math.abs(medidas.ratio - 16 / 9) < 0.04,
+      "escena 16/9 a " + ancho + ": " + medidas.ratio);
+    if (ancho <= 850) {
+      assert.ok(medidas.mapaArriba >= medidas.visorAbajo - 1, "minimapa fuera de la foto a " + ancho);
+    } else {
+      assert.ok(medidas.mapaIzquierda >= medidas.visorDerecha - 1, "minimapa al lado en escritorio");
+    }
+    await pagina.click("#toggle");
+    assert.equal(await pagina.isVisible("#map"), false);
+    assert.equal(await pagina.getAttribute("#toggle", "aria-expanded"), "false");
+    assert.equal(await pagina.textContent("#toggle"), "Mostrar minimapa");
+    const oculto = await pagina.evaluate(() => ({
+      documento: document.documentElement.scrollWidth,
+      ventana: innerWidth
+    }));
+    assert.ok(oculto.documento <= oculto.ventana, "sin desbordamiento con minimapa oculto a " + ancho);
+    await pagina.click("#toggle");
+    assert.equal(await pagina.isVisible("#map"), true);
+    assert.deepEqual(errores, []);
+  }
+});
+
+test("Visor: selector de archivo y estado de error con la marca y sin desbordamiento", async t => {
+  const { pagina, errores } = await abrir(t, { ruta: "/index.html?abrir", viewport: { width: 390, height: 844 } });
+  assert.equal(await pagina.isVisible("#selector"), true);
+  await pagina.setInputFiles("#archivo", {
+    name: "escenario.json",
+    mimeType: "application/json",
+    buffer: Buffer.from("{}")
+  });
+  await errorAlAbrir(pagina);
+  assert.equal(await pagina.evaluate(() => document.getElementById("estado").classList.contains("error")), true);
+  const medidas = await pagina.evaluate(() => ({
+    documento: document.documentElement.scrollWidth,
+    ventana: innerWidth
+  }));
+  assert.ok(medidas.documento <= medidas.ventana, JSON.stringify(medidas));
+  assert.deepEqual(errores, []);
+});
+
+test("Visor: la foto no se recorta y los mandos disponibles destacan", async t => {
+  const { pagina, errores } = await abrir(t);
+  await pagina.locator(".mandos button:enabled").first().waitFor();
+  const estilos = await pagina.evaluate(() => ({
+    base: getComputedStyle(document.getElementById("base")).objectFit,
+    overlay: getComputedStyle(document.getElementById("overlay")).objectFit,
+    disponible: getComputedStyle(document.querySelector(".mandos button:enabled")).backgroundColor
+  }));
+  // Las cartelas se colocan en porcentajes de la imagen completa.
+  assert.deepEqual(estilos, { base: "fill", overlay: "fill", disponible: "rgb(245, 211, 78)" });
+  assert.deepEqual(errores, []);
+});
+
+test("El visor cambia de idioma sin perder la posición", async t => {
+  const { pagina, errores } = await abrir(t);
+  const girar = pagina.locator('button[data-key="ArrowRight"]').first();
+  await pagina.waitForFunction(() => !document.querySelector('button[data-key="ArrowRight"]').disabled);
+  await girar.click();
+  await pagina.waitForFunction(() => / · Este$/.test(document.getElementById("estado").textContent));
+  await pagina.click("#toggle");
+  await pagina.click("#idioma");
+  assert.match(await pagina.locator("#estado").textContent(), / · East$/);
+  assert.match(await pagina.locator("#base").getAttribute("alt"), /^View from .+ facing east$/);
+  assert.equal(await girar.textContent(), "Turn →");
+  assert.equal(await pagina.locator("#toggle").textContent(), "Show minimap");
+  assert.match(await pagina.locator("#first").textContent(), /^First view · /);
+  assert.equal(await pagina.evaluate(() => document.documentElement.lang), "en");
+  await pagina.click("#idioma");
+  assert.match(await pagina.locator("#estado").textContent(), / · Este$/);
+  assert.equal(await pagina.locator("#toggle").textContent(), "Mostrar minimapa");
+  assert.deepEqual(errores, []);
+});
+
+test("El visor muestra en inglés los errores al abrir un escenario", async t => {
+  const { pagina } = await abrir(t, { ruta: "/index.html?abrir", locale: "en-US" });
+  assert.equal(await pagina.locator("#estado").textContent(), "Select the scenario exported from Studio.");
+  await pagina.locator("#archivo").setInputFiles({ name: "a.json", mimeType: "application/json", buffer: Buffer.from('{"version":2}') });
+  await pagina.waitForFunction(() => /^Error loading the scenario: /.test(document.getElementById("estado").textContent));
+  assert.equal(await pagina.locator("#estado").textContent(), "Error loading the scenario: Invalid field version");
+  await pagina.click("#idioma");
+  assert.equal(await pagina.locator("#estado").textContent(), "Error al cargar el escenario: Campo version inválido");
 });

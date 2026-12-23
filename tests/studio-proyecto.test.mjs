@@ -84,12 +84,15 @@ function cargarStudio() {
   }
   const documento = {
     body: elemento("body"),
+    documentElement: elemento("html"),
+    createTreeWalker() { return { nextNode() { return null; } }; },
     getElementById(id) {
       if (!elementos.has(id)) elementos.set(id, elemento(id));
       return elementos.get(id);
     },
     createElement(etiqueta) { return elemento(etiqueta); },
     querySelector() { return elemento("consulta"); },
+    querySelectorAll() { return []; },
     addEventListener() {}
   };
   const confirmaciones = [];
@@ -100,6 +103,10 @@ function cargarStudio() {
   URLStub.revokeObjectURL = () => {};
   const contexto = {
     document: documento,
+    URLSearchParams,
+    NodeFilter: { SHOW_TEXT: 4 },
+    location: { search: "" },
+    navigator: { language: "es-ES" },
     console,
     setTimeout() { return 0; },
     clearTimeout() {},
@@ -262,9 +269,9 @@ test("Guardar y reabrir conserva todos los datos y extensiones del borrador", ()
   assert.deepEqual(normalizar(leido), original);
 });
 
-test("Studio carga proyecto.js antes del resto de scripts clásicos", () => {
+test("Studio carga idioma.js y proyecto.js antes del resto de scripts clásicos", () => {
   const studio = cargarStudio();
-  assert.deepEqual(studio.srcs, ["proyecto.js", "motor.js", "exportar.js", "edicion.js", "autoguardado.js"]);
+  assert.deepEqual(studio.srcs, ["idioma.js", "proyecto.js", "motor.js", "exportar.js", "edicion.js", "autoguardado.js"]);
 });
 
 test("Abrir un fichero mal formado no reemplaza el proyecto activo ni pierde cambios sin guardar", async () => {
