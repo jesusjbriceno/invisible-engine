@@ -1,0 +1,134 @@
+name: Imagen
+# Publica en GHCR la misma imagen que se prueba y analiza aquí, y avisa a Coolify.
+# Guía: docs/despliegue.md
+on:
+  push:
+    branches: [main]
+    # Las entradas de la imagen (scripts/clave-contenido.mjs) y lo que la despliega.
+    paths:
+      - .dockerignore
+      - Dockerfile
+      - LICENSE
+      - NOTICE
+      - deploy/**
+      - package-lock.json
+      - package.json
+      - pwa/**
+      - scripts/**
+      - servir-visor.mjs
+      - visor/**
+      - .github/actions/comprobar-imagen/**
+      - .github/workflows/imagen.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: imagen
+  cancel-in-progress: false
+jobs:
+  publicar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+    outputs:
+      clave: ${{ steps.comprobar.outputs.clave }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - id: comprobar
+        uses: ./.github/actions/comprobar-imagen
+        with:
+          imagen: invisible-engine:candidata
+      - name: Publicar en GHCR
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Repetir una ejecución antigua devolvería producción a su código.
+          ultima=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/imagen.yml/runs?branch=main" --jq '[.workflow_runs[].run_number] | max')
+          [[ $ultima =~ ^[0-9]+$ ]] || { echo "::error::No se ha podido saber cuál es la última ejecución"; exit 1; }
+          if (( ultima > GITHUB_RUN_NUMBER )); then
+            echo "::warning title=Ejecución superada::La $ultima es más reciente; esta no publica ni despliega."
+            exit 0
+          fi
+          imagen="ghcr.io/${GITHUB_REPOSITORY,,}"
+          version="v$(node -p 'require("./package.json").version')"
+          publicar() { docker tag invisible-engine:candidata "$imagen:$1" && docker push "$imagen:$1"; }
+          echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          publicar "sha-${GITHUB_SHA::7}"
+          # Una versión publicada no cambia: es a la que se vuelve si algo falla.
+          # Se pregunta a la API porque el texto de Docker depende del registro.
+          repo=${imagen#ghcr.io/}
+          pase=$(curl -fsS --max-time 30 --user "$GITHUB_ACTOR:$GITHUB_TOKEN" \
+            "https://ghcr.io/token?service=ghcr.io&scope=repository:$repo:pull" | jq -er .token)
+          respuesta=$(curl -s --max-time 30 --write-out '\n%{http_code}' --header "Authorization: Bearer $pase" \
+            --header 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
+            "https://ghcr.io/v2/$repo/manifests/$version") || respuesta="error $? de curl"
+          case "$respuesta" in
+            *$'\n200') echo "::notice::$version ya estaba publicada; se conserva" ;;
+            *MANIFEST_UNKNOWN*$'\n404') publicar "$version" ;;
+            *) echo "::error::No se ha podido consultar $version: ${respuesta##*$'\n'}"; exit 1 ;;
+          esac
+          publicar latest
+  desplegar:
+    needs: publicar
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    environment:
+      name: Producción
+      url: ${{ vars.SITE_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - id: aviso
+        name: Avisar a Coolify
+        env:
+          COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
+          COOLIFY_WEBHOOK_URL: ${{ secrets.COOLIFY_WEBHOOK_URL }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          # Repetir una ejecución antigua devolvería producción a su código.
+          ultima=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/imagen.yml/runs?branch=main" --jq '[.workflow_runs[].run_number] | max')
+          [[ $ultima =~ ^[0-9]+$ ]] || { echo "::error::No se ha podido saber cuál es la última ejecución"; exit 1; }
+          if (( ultima > GITHUB_RUN_NUMBER )); then
+            echo "::warning title=Ejecución superada::La $ultima es más reciente; esta no publica ni despliega."
+            exit 0
+          fi
+          if [ -z "$COOLIFY_API_TOKEN$COOLIFY_WEBHOOK_URL$SITE_URL" ]; then
+            echo "::notice title=Sin despliegue::La imagen está publicada. Falta configurar el entorno Producción (docs/despliegue.md)."
+            exit 0
+          fi
+          for nombre in COOLIFY_API_TOKEN COOLIFY_WEBHOOK_URL SITE_URL; do
+            if [ -z "${!nombre}" ]; then echo "::error::Falta $nombre en el entorno Producción"; exit 1; fi
+          done
+          # POST: Coolify responde 405 a un GET. Sin reintentos: repetirlo pondría
+          # en cola un segundo despliegue, con otra interrupción.
+          # Sin mostrar el error de curl, que incluiría la dirección de Coolify.
+          codigo=$(curl -s --proto '=https' --max-time 30 --output /dev/null --write-out '%{http_code}' --request POST \
+            --header "Authorization: Bearer $COOLIFY_API_TOKEN" "$COOLIFY_WEBHOOK_URL") || codigo="error $? de curl"
+          [[ $codigo == 2?? ]] || { echo "::error::Coolify no ha aceptado el aviso: $codigo"; exit 1; }
+          echo "enviado=true" >> "$GITHUB_OUTPUT"
+      - name: Comprobar la dirección pública
+        if: steps.aviso.outputs.enviado == 'true'
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+          CLAVE: ${{ needs.publicar.outputs.clave }}
+        run: node scripts/esperar-despliegue.mjs

@@ -4,7 +4,25 @@ Studio y el visor se publican como una imagen de nginx que Coolify descarga y si
 
 En esta guía, `engine.example.com` es un ejemplo: sustitúyelo por el subdominio elegido. La dirección real solo se escribe en Coolify, Cloudflare y GitHub; el código no la conoce.
 
-> **Antes de empezar:** la imagen `ghcr.io/jesusjbriceno/invisible-engine` tiene que existir. Hasta que el flujo de publicación de GitHub Actions la suba por primera vez, Coolify no tendrá nada que descargar.
+> **Antes de empezar:** la imagen `ghcr.io/jesusjbriceno/invisible-engine` tiene que existir. La publica GitHub Actions la primera vez que esta configuración llega a `main`; hasta entonces, Coolify no tendrá nada que descargar.
+
+## Cómo se publica
+
+Todo despliegue sale de `main`:
+
+1. **En cada PR** (`ci.yml`) se construye la imagen, se prueba, se recorre con un navegador y se analiza con Trivy. No se publica nada.
+2. **Al llegar a `main`** (`imagen.yml`) se repiten la construcción, la prueba de humo y el análisis. Si pasan, esa misma imagen se sube a GHCR.
+3. **Después** se avisa a Coolify y se espera hasta 5 minutos a que `/healthz` responda la clave de la imagen nueva.
+
+Solo publica la ejecución más reciente de `main`: repetir una antigua no devuelve producción a su código. Para eso, consulta [Volver a una versión anterior](#volver-a-una-versión-anterior).
+
+Mientras no configures el entorno `Producción`, el paso 3 se omite con un aviso. Si lo dejas a medias, falla e indica qué falta.
+
+| Etiqueta | Uso |
+| --- | --- |
+| `latest` | La última publicada; es la que sigue Coolify |
+| `v<versión>` | La versión de `package.json`; una vez publicada, no cambia |
+| `sha-<7>` | La de un commit concreto de `main` |
 
 ## Qué se configura y dónde
 
@@ -34,24 +52,24 @@ En esta guía, `engine.example.com` es un ejemplo: sustitúyelo por el subdomini
 3. **Auto deploy: desactivado.** Despliega el flujo de GitHub, cuando la imagen ya está probada y analizada.
 4. **Domains** → servicio `engine` → `https://engine.example.com:8080`. El sufijo `:8080` indica al proxy el puerto del contenedor; la dirección pública sigue siendo la 443.
 5. **Variables**: `ENGINE_IMAGE_TAG` = `latest` y `SITE_INDEXABLE` = `false`.
-6. Si el paquete de GHCR es privado, el servidor necesita la credencial de lectura que ya usa la web (*Registries* → GHCR). Si lo haces público, no hace falta ninguna.
+6. El paquete de GHCR nace privado. Mientras lo sea, el servidor necesita la credencial de lectura que ya usa la web (*Registries* → GHCR). Si lo haces público, no hace falta ninguna.
 
 ## 3. GitHub: el entorno
 
 En *Settings → Environments*, crea `Producción` (con acento), limita su despliegue a la rama `main` y añade:
 
 - **Variable** `SITE_URL`: la dirección pública, sin barra final.
-- **Secreto** `COOLIFY_WEBHOOK_URL`: aparece en *Webhooks*, dentro del recurso de Coolify. Es la de este recurso, no la de la web.
+- **Secreto** `COOLIFY_WEBHOOK_URL`: aparece en *Webhooks*, dentro del recurso de Coolify. Es la de este recurso, no la de la web, y debe empezar por `https://`.
 - **Secreto** `COOLIFY_API_TOKEN`: una clave de *Keys & Tokens* con permiso de despliegue.
 
 ## 4. Comprobar el despliegue
 
 ```bash
-curl -s  https://engine.example.com/healthz   # ok <clave de contenido>
+curl -s  https://engine.example.com/healthz   # ok <clave>
 curl -sI https://engine.example.com/studio/   # 200, Cache-Control: no-cache y X-Robots-Tag: noindex, nofollow
 ```
 
-`ok <clave>` identifica el contenido de la imagen que está en marcha. Después, en un navegador:
+`ok <clave>` identifica la imagen que está en marcha: su contenido y la ejecución que la publicó. Después, en un navegador:
 
 - [ ] Studio abre, guarda el borrador y lo recupera al recargar.
 - [ ] Tras una primera visita, Studio y el visor abren sin conexión.
@@ -64,7 +82,7 @@ Cambia `SITE_INDEXABLE` a `true` en Coolify y vuelve a desplegar. Solo vale ese 
 
 ## Volver a una versión anterior
 
-1. Pon en `ENGINE_IMAGE_TAG` una etiqueta publicada, por ejemplo `v0.3.0`, y vuelve a desplegar.
+1. Pon en `ENGINE_IMAGE_TAG` una etiqueta publicada, por ejemplo `v<versión>` o `sha-<7>`, y vuelve a desplegar.
 2. Cuando esté resuelto, devuélvela a `latest`. Si se queda fija, los despliegues siguientes no cambiarán nada.
 
 Coolify detiene el contenedor anterior antes de arrancar el nuevo: cada despliegue interrumpe el servicio unos segundos.
@@ -82,6 +100,7 @@ El navegador guarda los borradores y las aplicaciones instaladas **por direcció
 | --- | --- |
 | Coolify no puede descargar la imagen | Aún no se ha publicado, la etiqueta no existe o falta la credencial de GHCR |
 | `/healthz` responde una clave antigua | El despliegue no ha llegado, o `ENGINE_IMAGE_TAG` sigue fijada a otra versión |
+| Trivy falla en `main` o en una PR | Hay una vulnerabilidad con corrección: actualiza la imagen base en `Dockerfile`; Dependabot lo propone cada semana |
 | Error 502 o 504 | El dominio de Coolify no lleva `:8080`, o el contenedor no está sano |
 | Bucle de redirecciones | Cloudflare está en modo *Flexible*; usa *Full (strict)* |
 | La aplicación instalada no se actualiza | Cierra todas sus pestañas y ventanas; revisa *Browser Cache TTL* en Cloudflare |
