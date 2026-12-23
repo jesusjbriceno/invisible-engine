@@ -128,14 +128,14 @@ async function paso(t, nombre, env) {
   const simular = (orden, cuerpo) =>
     writeFile(path.join(dir, orden), `#!/bin/bash\necho "${orden} $*" >> "$ORDENES"\n${cuerpo}\n`, { mode: 0o755 });
   await simular("gh", 'echo "$ULTIMA"');
-  await simular("docker", "");
+  await simular("docker", '[ "$1" != inspect ] || echo "$SUBIDA"');
   await simular("curl", 'echo -n "$CODIGO"');
   const ordenes = path.join(dir, "ordenes"), salida = path.join(dir, "salida");
   await Promise.all([writeFile(ordenes, ""), writeFile(salida, "")]);
   const r = await new Promise(resolve => execFile("bash", ["-c", lineas.slice(0, fin < 0 ? undefined : fin).join("\n")], { cwd: RAIZ, env: {
     PATH: dir + ":" + process.env.PATH, ORDENES: ordenes, GITHUB_OUTPUT: salida, GITHUB_REPOSITORY: "Prueba/Engine",
     GITHUB_ACTOR: "x", GITHUB_TOKEN: "y", GITHUB_SHA: "a".repeat(40), GITHUB_RUN_NUMBER: "7", GITHUB_RUN_ATTEMPT: "1",
-    ULTIMA: "7", CODIGO: "200", HUELLA: "sha256:mia", CLAVE: "src-nueva",
+    ULTIMA: "7", SUBIDA: "ghcr.io/prueba/engine@sha256:mia", CODIGO: "200", HUELLA: "sha256:mia", CLAVE: "src-nueva",
     COOLIFY_API_TOKEN: "ficticio", COOLIFY_WEBHOOK_URL: "https://coolify.example.com/x", SITE_URL: "https://engine.example.com", ...env
   } }, (error, stdout, stderr) => resolve({ codigo: error ? error.code : 0, texto: stdout + stderr })));
   return { ...r, ordenes: await readFile(ordenes, "utf8"), salida: await readFile(salida, "utf8") };
@@ -143,7 +143,7 @@ async function paso(t, nombre, env) {
 
 test("publica la versión y el commit solo si faltan, y siempre latest", async t => {
   const version = "v" + JSON.parse(await leer("package.json")).version;
-  const nueva = await paso(t, "Publicar en GHCR", { REGISTRO: await registro(t, { etiquetas: { latest: "sha256:mia" } }) });
+  const nueva = await paso(t, "Publicar en GHCR", { REGISTRO: await registro(t, { etiquetas: { latest: "sha256:ajena" } }) });
   assert.equal(nueva.codigo, 0, nueva.texto);
   assert.deepEqual([...nueva.ordenes.matchAll(/push \S+:(\S+)/g)].map(m => m[1]), ["sha-aaaaaaa", version, "latest"]);
   assert.equal(nueva.salida, "huella=sha256:mia\n");
@@ -161,6 +161,9 @@ test("una respuesta dudosa del registro detiene la publicación", async t => {
     assert.doesNotMatch(r.ordenes, /push/);
   }
   assert.notEqual((await paso(t, "Publicar en GHCR", { REGISTRO: "http://127.0.0.1:1" })).codigo, 0);
+  const sinHuella = await paso(t, "Publicar en GHCR", { REGISTRO: await registro(t), SUBIDA: "" });
+  assert.notEqual(sinHuella.codigo, 0);
+  assert.equal(sinHuella.salida, "");
 });
 
 test("repetir una ejecución antigua no publica ni cancela a la que espera", async t => {
@@ -172,7 +175,7 @@ test("repetir una ejecución antigua no publica ni cancela a la que espera", asy
   assert.equal(vieja.salida, "");
   assert.notEqual((await paso(t, "Publicar en GHCR", { REGISTRO, ULTIMA: "null" })).codigo, 0);
   const flujo = await leer(".github/workflows/imagen.yml");
-  assert.match(flujo, /group: imagen-\$\{\{ github\.run_attempt == 1 && 'main' \|\| github\.run_id \}\}/);
+  assert.match(flujo, /\nconcurrency:\n  group: imagen\n  queue: max\n  cancel-in-progress: false\n/);
   assert.match(flujo, /desplegar:\n    needs: publicar\n    if: needs\.publicar\.outputs\.huella != ''/);
 });
 

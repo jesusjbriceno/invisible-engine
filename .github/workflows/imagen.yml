@@ -22,9 +22,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-# Una ejecución repetida no entra en la cola: cancelaría a la que estuviera esperando.
+# De una en una y sin cancelar a las que esperan: publicar y desplegar no se solapan.
 concurrency:
-  group: imagen-${{ github.run_attempt == 1 && 'main' || github.run_id }}
+  group: imagen
+  queue: max
   cancel-in-progress: false
 jobs:
   publicar:
@@ -76,7 +77,8 @@ jobs:
           publicar_si_falta "sha-${GITHUB_SHA::7}"
           publicar_si_falta "$version"
           publicar latest
-          huella=$(node scripts/huella-publicada.mjs latest)
+          huella=$(docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$imagen:latest" | sed -n 's/.*@//p' | head -n 1)
+          [ -n "$huella" ] || { echo "::error::Docker no ha dado la huella de la imagen publicada"; exit 1; }
           echo "huella=$huella" >> "$GITHUB_OUTPUT"
   desplegar:
     needs: publicar
