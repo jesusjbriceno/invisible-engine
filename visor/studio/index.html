@@ -132,6 +132,7 @@ header .pri,.menu>summary{padding-inline:11px;white-space:nowrap}
 .menu>summary::-webkit-details-marker{display:none}
 .menu>nav{position:absolute;z-index:5;right:0;top:52px;display:grid;gap:8px;padding:12px;width:min(230px,calc(100vw - 32px));background:var(--bg);border:1px solid var(--line);box-shadow:4px 4px 0 var(--sombra)}
 .menu>nav button{width:100%;text-align:left}
+#idioma::after{content:" · " attr(title)}
 .banda{padding:10px 16px 12px}
 .banda .titulo{font-size:clamp(22px,6vw,28px);width:100%}
 main{grid-template-columns:minmax(0,1fr)}
@@ -161,7 +162,7 @@ Engine <b>Studio</b></span></div>
   <div class="herramientas">
     <details class="menu edit" id="menuProyecto" open>
       <summary>Proyecto</summary>
-      <nav class="acciones" aria-label="Proyecto"><button id="reset">Nuevo</button><button id="open">Abrir</button><button id="save">Guardar proyecto</button><button id="exportar">Exportar escenario</button></nav>
+      <nav class="acciones" aria-label="Proyecto"><button id="reset">Nuevo</button><button id="open">Abrir</button><button id="save">Guardar proyecto</button><button id="exportar">Exportar escenario</button><button id="idioma" lang="en" title="English" aria-label="EN · English">EN</button></nav>
     </details>
     <button id="preview" class="pri">▶ Recorrer</button>
   </div>
@@ -224,6 +225,7 @@ Engine <b>Studio</b></span></div>
 <p>Compara los dos bordes amarillos. Busca el mismo objeto en ambas fotos. Si falta en una, revisa la esquina desde el punto de captura.</p>
 <div id="pair"></div><div class="fila entre"><button id="prevPair">← Anterior</button><output id="count"></output><button id="nextPair">Siguiente →</button></div></dialog>
 <dialog id="link" aria-labelledby="destination"><h2 id="destination"></h2><p id="detail"></p><div class="fila"><button id="go" class="pri"></button><button id="edge"></button><button id="cancel">Cancelar</button></div></dialog>
+<script src="idioma.js"></script>
 <script src="proyecto.js"></script>
 <script src="motor.js"></script>
 <script src="exportar.js"></script>
@@ -231,8 +233,25 @@ Engine <b>Studio</b></span></div>
 <script src="autoguardado.js"></script>
 <script>
 const $=id=>document.getElementById(id)
+const {t,traducir}=Idioma
 const labels=EdicionStudio.RUMBOS, letters=EdicionStudio.LETRAS
-let project=ProyectoStudio.inicial(), id=1,d=0,tour=false,dirty=false,historyStack=[],pending,origin,autoguardado
+// Los nombres que propone Studio nacen en el idioma activo; después son del usuario.
+function proyectoNuevo(){
+ const nuevo=ProyectoStudio.inicial()
+ nuevo.title=traducir(nuevo.title)
+ for(const n of nuevo.nodes)n.name=traducir(n.name)
+ return nuevo
+}
+const rumbo=i=>t(labels[i])
+Idioma.iniciarIdioma($('idioma'),()=>{
+ const aviso=$('status').classList.contains('warning')
+ render(mensajeActual)
+ $('status').classList.toggle('warning',aviso)
+})
+// En español hasta mostrarlo, para poder cambiar de idioma con un aviso en pantalla.
+let mensajeActual=''
+function anunciar(mensaje){mensajeActual=mensaje;$('status').textContent=traducir(mensaje)}
+let project=proyectoNuevo(), id=1,d=0,tour=false,dirty=false,historyStack=[],pending,origin,autoguardado
 const node=(key=id)=>EdicionStudio.nodo(project,key)
 const adjacent=direction=>EdicionStudio.vecino(project,id,direction)
 const connected=target=>target&&EdicionStudio.conectado(project,id,target.id)
@@ -280,20 +299,20 @@ let pairIndex=0
 function showPair(index){
  pairIndex=(index+4)%4
  const next=(pairIndex+1)%4
- $('turn').textContent=labels[pairIndex]+' → '+labels[next]
+ $('turn').textContent=rumbo(pairIndex)+' → '+rumbo(next)
  $('count').textContent=(pairIndex+1)+' / 4'
  $('pair').replaceChildren()
  for(const heading of [pairIndex,next]){
   const panel=document.createElement('div')
   const caption=document.createElement('small')
-  caption.textContent=labels[heading]
+  caption.textContent=rumbo(heading)
   const src=node().images[heading]
   if(src){
    const image=new Image()
-   image.alt=labels[heading]
+   image.alt=rumbo(heading)
    image.src=src
    panel.append(image)
-  }else caption.textContent+=' · Falta la foto'
+  }else caption.textContent+=' · '+t('Falta la foto')
   panel.append(caption)
   $('pair').append(panel)
  }
@@ -305,39 +324,39 @@ $('closeReview').onclick=()=>$('review').close()
 function render(message=''){
  $('status').classList.remove('warning')
  const current=node(),image=current.images[d]
- $('status').textContent=message
+ anunciar(message)
  $('title').value=project.title;$('name').value=current.name
- $('summary').textContent=project.nodes.length+' posiciones · '+project.nodes.reduce((sum,n)=>sum+Object.keys(n.images).length,0)+' vistas'
- $('where').textContent=current.id+' · '+current.name+' / '+labels[d]
- $('entry').textContent='Inicio · '+node(project.start.id).name+' / '+labels[project.start.d]
+ $('summary').textContent=t('{n} posiciones · {vistas} vistas',{n:project.nodes.length,vistas:project.nodes.reduce((sum,n)=>sum+Object.keys(n.images).length,0)})
+ $('where').textContent=current.id+' · '+current.name+' / '+rumbo(d)
+ $('entry').textContent=t('Inicio · {nombre} / {rumbo}',{nombre:node(project.start.id).name,rumbo:labels[project.start.d]})
  $('undo').disabled=!historyStack.length
  $('remove').disabled=project.nodes.length===1||id===project.start.id
  $('photo').hidden=!image;$('empty').hidden=!!image;$('replace').hidden=!image
  $('stage').classList.toggle('sin',!image)
  if(image)$('photo').src=image
- $('photo').alt=current.name+' '+labels[d]
- $('prompt').textContent='Vista '+labels[d].toLowerCase()+' · '+current.name
+ $('photo').alt=current.name+' '+rumbo(d)
+ $('prompt').textContent=t('Vista {rumbo} · {nombre}',{rumbo:labels[d].toLowerCase(),nombre:current.name})
  document.body.classList.toggle('tour',tour)
- $('preview').textContent=tour?'Volver al editor':'▶ Recorrer'
+ $('preview').textContent=t(tour?'Volver al editor':'▶ Recorrer')
  $('walk').hidden=!tour
  for(const key of ['directions','views','walk'])$(key).replaceChildren()
  if(tour){
- for(const [key,text] of [['ArrowLeft','↶ Girar'],['ArrowUp','↑ Avanzar'],['ArrowDown','↓ Volver'],['ArrowRight','Girar ↷'],['q','Q · Lateral izq.'],['e','E · Lateral dcha.']])button('walk',text,()=>move(key))
+ for(const [key,text] of [['ArrowLeft','↶ Girar'],['ArrowUp','↑ Avanzar'],['ArrowDown','↓ Volver'],['ArrowRight','Girar ↷'],['q','Q · Lateral izq.'],['e','E · Lateral dcha.']])button('walk',t(text),()=>move(key))
  return
  }
  $('parciales').checked=project.vistasParciales===true
  actualizarRevision()
  mapView()
- const missing=labels.filter((_,i)=>!current.images[i])
- $('coverage').textContent=missing.length?(project.vistasParciales?'Sin foto · ':'Pendientes · ')+missing.join(', '):'4 vistas cargadas · Comprueba el solape entre ellas.'
- labels.forEach((label,i)=>{
+ const missing=labels.map((_,i)=>rumbo(i)).filter((_,i)=>!current.images[i])
+ $('coverage').textContent=missing.length?t(project.vistasParciales?'Sin foto · ':'Pendientes · ')+missing.join(', '):t('4 vistas cargadas · Comprueba el solape entre ellas.')
+ labels.forEach((_,i)=>{
  const next=adjacent(i)
- const edge=button('directions',letters[i]+(next?(connected(next)?' → '+next.id:' ⋯'):' +'),()=>choose(i))
- edge.title=label
+ const edge=button('directions',t(letters[i])+(next?(connected(next)?' → '+next.id:' ⋯'):' +'),()=>choose(i))
+ edge.title=rumbo(i)
  edge.classList.toggle('si',Boolean(connected(next)))
  edge.classList.add(['arriba','derecha','abajo','izquierda'][(i-d+4)%4])
  const view=document.createElement('button')
- const name=document.createElement('span');name.textContent=label
+ const name=document.createElement('span');name.textContent=rumbo(i)
  view.onclick=()=>{d=i;render()}
  view.setAttribute('aria-pressed',String(i===d))
  if(i===d)view.className='active'
@@ -347,20 +366,20 @@ function render(message=''){
  img.onload=()=>{
   if(img.naturalWidth<=img.naturalHeight){
    view.classList.add('wrong')
-   view.append('Repetir en horizontal')
+   view.append(t('Repetir en horizontal'))
   }
  }
- img.onerror=()=>{view.classList.add('wrong');view.append('Foto ilegible')}
+ img.onerror=()=>{view.classList.add('wrong');view.append(t('Foto ilegible'))}
  img.src=current.images[i];view.append(img)}
  else {const plus=document.createElement('i');plus.textContent='+';view.append(plus)}
  })
 }
 function choose(i){
  const next=adjacent(i)
- $('destination').textContent=labels[i]+' · '+(next?next.name:'Nueva posición')
- $('detail').textContent=next?'Puedes editar esta posición o cambiar el paso entre ambas.':'Se creará un camino de ida y vuelta. La primera vista mirará hacia el '+labels[i].toLowerCase()+'.'
- $('go').textContent=next?'Ir a la posición':'Crear y elegir foto'
- $('edge').hidden=!next;$('edge').textContent=connected(next)?'Desconectar camino':'Conectar camino'
+ $('destination').textContent=rumbo(i)+' · '+(next?next.name:t('Nueva posición'))
+ $('detail').textContent=next?t('Puedes editar esta posición o cambiar el paso entre ambas.'):t('Se creará un camino de ida y vuelta. La primera vista mirará hacia el {rumbo}.',{rumbo:labels[i].toLowerCase()})
+ $('go').textContent=t(next?'Ir a la posición':'Crear y elegir foto')
+ $('edge').hidden=!next;$('edge').textContent=t(connected(next)?'Desconectar camino':'Conectar camino')
  $('edge').onclick=()=>{
  checkpoint()
  EdicionStudio.alternarCamino(project,id,next.id)
@@ -392,7 +411,7 @@ async function attach(file,direction){
  const aviso=EdicionStudio.avisoOrientacion(img.naturalWidth,img.naturalHeight)
  if(aviso){
   $('status').classList.add('warning')
-  $('status').textContent=aviso
+  anunciar(aviso)
   $('guide').open=true
   seleccionarPestana('imagenes')
   $('status').scrollIntoView({block:'nearest'})
@@ -400,8 +419,10 @@ async function attach(file,direction){
  }
  checkpoint()
  const resultado=EdicionStudio.adjuntarImagen(project,{id,d},direction,url)
- id=resultado.id;d=resultado.d;render(resultado.mensaje)
- }catch{$('status').textContent='Elige una imagen JPG, PNG, WebP o AVIF válida.'}
+ id=resultado.id;d=resultado.d
+ if(direction!==null)node().name=traducir(node().name)
+ render(resultado.mensaje)
+ }catch{anunciar('Elige una imagen JPG, PNG, WebP o AVIF válida.')}
 }
 $('file').onchange=()=>attach($('file').files[0],pending)
 $('stage').ondragover=e=>e.preventDefault()
@@ -428,7 +449,7 @@ $('preview').onclick=()=>{
 }
 $('start').onclick=()=>{checkpoint();EdicionStudio.fijarInicio(project,id,d);render()}
 $('remove').onclick=()=>{
- if(!EdicionStudio.puedeEliminar(project,id)||!confirm('¿Eliminar esta posición, sus fotos y sus caminos?'))return
+ if(!EdicionStudio.puedeEliminar(project,id)||!confirm(t('¿Eliminar esta posición, sus fotos y sus caminos?')))return
  checkpoint()
  const inicio=EdicionStudio.eliminarPosicion(project,id)
  if(!inicio)return
@@ -450,7 +471,7 @@ $('save').onclick=()=>{
  const a=document.createElement('a')
  a.href=URL.createObjectURL(new Blob([ProyectoStudio.serializar(project)],{type:'application/json'}))
  a.download=(project.title||'mapa')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
- dirty=false;$('status').textContent='Descarga solicitada · JSON con imágenes incluidas.'
+ dirty=false;anunciar('Descarga solicitada · JSON con imágenes incluidas.')
  }catch{render('El proyecto excede la memoria disponible. Reduce el tamaño de las imágenes.')}
 }
 $('parciales').onchange=()=>{
@@ -464,11 +485,11 @@ function actualizarRevision(){
  try {
   const revision = revisarEscenario(project)
   $('balance').textContent = revision.errores.length
-    ? 'Pendientes para exportar · '+revision.errores.length
-    : 'Listo para exportar · Comprueba el solape y los caminos'
+    ? t('Pendientes para exportar · {n}',{n:revision.errores.length})
+    : t('Listo para exportar · Comprueba el solape y los caminos')
   $('pendingCount').textContent = revision.errores.length
   for(const error of revision.errores){
-   button('pendientes',node(error.id).name+' · '+error.motivo,()=>{
+   button('pendientes',t('{nombre} · {motivo}',{nombre:node(error.id).name,motivo:error.motivo}),()=>{
     id=error.id
     d=error.d
     render(error.motivo)
@@ -476,7 +497,7 @@ function actualizarRevision(){
   }
   return revision.escenario
  }catch(error){
-  $('balance').textContent=error.message
+  $('balance').textContent=traducir(error.message)
   $('pendingCount').textContent='!'
  }
 }
@@ -514,19 +535,19 @@ $('exportar').onclick=async()=>{
   enlace.download='escenario.json'
   enlace.click()
   setTimeout(()=>URL.revokeObjectURL(enlace.href),30000)
-  $('status').textContent='Exportación solicitada. Abre escenario.json en el visor. Guarda también el proyecto para seguir editando.'
+  anunciar('Exportación solicitada. Abre escenario.json en el visor. Guarda también el proyecto para seguir editando.')
  }finally{
   $('exportar').disabled=false
  }
 }
 function load(p){
- if(dirty&&!confirm('¿Descartar los cambios sin guardar?'))return
+ if(dirty&&!confirm(t('¿Descartar los cambios sin guardar?')))return
  const carga=EdicionStudio.cargar(p)
  project=carga.proyecto;id=carga.id;d=carga.d;dirty=carga.dirty;historyStack=carga.historyStack
  autoguardado.reemplazar(project)
  render()
 }
-$('reset').onclick=()=>load(ProyectoStudio.inicial())
+$('reset').onclick=()=>load(proyectoNuevo())
 $('open').onclick=()=>{$('json').value='';$('json').click()}
 $('json').onchange=async()=>{
  const archivo=$('json').files[0]
@@ -546,7 +567,7 @@ function filtrar(){
   boton.hidden = !boton.title.toLowerCase().includes(texto)
   if(!boton.hidden) visibles++
  }
- $('galleryCount').textContent = visibles+' de '+miniaturas.size
+ $('galleryCount').textContent = t('{visibles} de {total}',{visibles,total:miniaturas.size})
 }
 $('search').oninput = filtrar
 $('library').onchange = () => {
@@ -565,7 +586,7 @@ $('library').onchange = () => {
   nombre.textContent=archivo.name
   boton.append(img,nombre)
   boton.onclick = () => {
-   if(!node().images[d] || confirm('¿Sustituir la vista actual?')) attach(archivo,null)
+   if(!node().images[d] || confirm(t('¿Sustituir la vista actual?'))) attach(archivo,null)
   }
   $('gallery').append(boton)
  }
@@ -578,7 +599,7 @@ function restaurarAutoguardado(p){
 function estadoAutoguardado(estado){
  if(estado.clave==='guardado'&&$('status').textContent)return
  $('status').classList.toggle('warning',estado.aviso)
- $('status').textContent=estado.mensaje
+ anunciar(estado.mensaje)
 }
 const menuProyecto=$('menuProyecto')
 const mqMovil=matchMedia('(max-width:850px)')

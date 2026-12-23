@@ -41,7 +41,7 @@ async function abrirStudio(t, contexto) {
 }
 
 async function nuevoContexto(t) {
-  const contexto = await navegador.newContext();
+  const contexto = await navegador.newContext({ locale: "es-ES" });
   t.after(() => contexto.close());
   return contexto;
 }
@@ -434,7 +434,7 @@ test("Studio: espacio visible entre título y banco, ayuda y pendientes, y encab
 
 for (const ancho of [320, 390, 850]) {
   test("Studio: sin desbordamiento horizontal a " + ancho + " px", async t => {
-    const contexto = await navegador.newContext({ viewport: { width: ancho, height: 844 } });
+    const contexto = await navegador.newContext({ locale: "es-ES", viewport: { width: ancho, height: 844 } });
     t.after(() => contexto.close());
     const { pagina, errores } = await abrirStudio(t, contexto);
     await pagina.waitForFunction(() => !document.body.inert);
@@ -463,7 +463,7 @@ for (const ancho of [320, 390, 850]) {
 }
 
 test("Studio: campo de posición con estilo, foto completa y puntos conectados destacados", async t => {
-  const contexto = await navegador.newContext({ viewport: { width: 1440, height: 1000 } });
+  const contexto = await navegador.newContext({ locale: "es-ES", viewport: { width: 1440, height: 1000 } });
   t.after(() => contexto.close());
   const { pagina, errores } = await abrirStudio(t, contexto);
   await pagina.waitForFunction(() => !document.body.inert);
@@ -488,7 +488,7 @@ test("Studio: campo de posición con estilo, foto completa y puntos conectados d
 });
 
 test("Studio: el recorrido en móvil ocupa el ancho y separa los botones", async t => {
-  const contexto = await navegador.newContext({ viewport: { width: 390, height: 844 } });
+  const contexto = await navegador.newContext({ locale: "es-ES", viewport: { width: 390, height: 844 } });
   t.after(() => contexto.close());
   const { pagina, errores } = await abrirStudio(t, contexto);
   await pagina.waitForFunction(() => !document.body.inert);
@@ -502,5 +502,78 @@ test("Studio: el recorrido en móvil ocupa el ancho y separa los botones", async
   });
   assert.equal(medida.izquierda, medida.derecha, JSON.stringify(medida));
   assert.ok(medida.hueco >= 8, JSON.stringify(medida));
+  assert.deepEqual(errores, []);
+});
+
+// Palabras que solo salen en los textos en español de la interfaz.
+const ESPANOL = /[áéíóúñ¿¡]|\b(vista|vistas|foto|fotos|posición|posiciones|imagen|abrir|guardar|falta|girar|norte|oeste|sur|este|entrada|mapa|para|desde)\b/i;
+
+const textosVisibles = pagina => pagina.evaluate(() => {
+  const textos = [];
+  const recorrido = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (recorrido.nextNode()) {
+    const padre = recorrido.currentNode.parentElement;
+    if (!padre.closest("script,style,#idioma")) textos.push(recorrido.currentNode.data.trim());
+  }
+  for (const elemento of document.querySelectorAll("[aria-label],[placeholder],[title],[alt]")) {
+    if (elemento.id === "idioma") continue;
+    for (const a of ["aria-label", "placeholder", "title", "alt"]) textos.push(elemento.getAttribute(a) ?? "");
+  }
+  for (const id of ["title", "name"]) textos.push(document.getElementById(id).value);
+  return textos.filter(Boolean);
+});
+
+test("Studio: un navegador en inglés lo abre todo en inglés, también lo que se crea", async t => {
+  const contexto = await navegador.newContext({ locale: "en-GB" });
+  t.after(() => contexto.close());
+  const { pagina, errores } = await abrirStudio(t, contexto);
+  await pagina.waitForFunction(() => !document.body.inert);
+  const revisar = async momento => {
+    const enEspanol = (await textosVisibles(pagina)).filter(texto => ESPANOL.test(texto));
+    assert.deepEqual(enEspanol, [], momento);
+  };
+  assert.equal(await pagina.evaluate(() => document.documentElement.lang), "en");
+  assert.equal(await pagina.locator("#title").inputValue(), "My first map");
+  await revisar("al abrir");
+  await subirFoto(pagina);
+  await esperarEstado(pagina, "View added");
+  const [selector] = await Promise.all([
+    pagina.waitForEvent("filechooser"),
+    pagina.click("#directions button >> nth=0").then(() => pagina.click("#go"))
+  ]);
+  await selector.setFiles({ name: "foto.png", mimeType: "image/png", buffer: Buffer.from(PNG, "base64") });
+  await pagina.waitForFunction(() => document.getElementById("name").value === "Position 2");
+  await pagina.click("#check");
+  await revisar("al comparar bordes");
+  await pagina.click("#closeReview");
+  await pagina.click("#preview");
+  await pagina.locator("#walk button").first().click();
+  await esperarEstado(pagina, "is missing");
+  await revisar("al recorrer");
+  assert.deepEqual(errores, []);
+});
+
+test("Studio: cambiar de idioma conserva el trabajo, el aviso y la elección", async t => {
+  const contexto = await nuevoContexto(t);
+  const { pagina, errores } = await abrirStudio(t, contexto);
+  await pagina.waitForFunction(() => !document.body.inert);
+  await cambiarTitulo(pagina, "Casa Norte");
+  await esperarEstado(pagina, ESTADO_GUARDADO);
+  await pagina.click("#idioma");
+  await esperarEstado(pagina, "Draft saved automatically");
+  assert.equal(await pagina.locator("#idioma").getAttribute("aria-label"), "ES · Español");
+  assert.equal(await pagina.locator("#title").inputValue(), "Casa Norte");
+  assert.equal(await pagina.locator("#name").inputValue(), "Entrada", "un nombre ya creado es del usuario");
+  assert.equal(await pagina.locator("#undo").isEnabled(), true);
+  await pagina.reload();
+  await esperarEstado(pagina, "Draft restored");
+  // La dirección manda en esa visita, pero el botón vuelve a decidir.
+  await pagina.goto(origen + "/studio/index.html?idioma=es");
+  await esperarEstado(pagina, ESTADO_RESTAURADO);
+  assert.equal(await pagina.evaluate(() => document.documentElement.lang), "es");
+  assert.equal(await pagina.locator("#reset").textContent(), "Nuevo");
+  await pagina.click("#idioma");
+  assert.equal(new URL(pagina.url()).search, "");
+  assert.equal(await pagina.locator("#reset").textContent(), "New");
   assert.deepEqual(errores, []);
 });
