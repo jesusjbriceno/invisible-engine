@@ -1,5 +1,6 @@
 // Service worker de la web construida. scripts/construir-web.mjs sustituye su versión y su lista de archivos.
-const PREFIJO_CACHE = "invisible-engine-web-";
+// Incluye la ruta: en el mismo dominio puede haber otras copias de esta web.
+const PREFIJO_CACHE = "invisible-engine-web-" + new URL(self.registration.scope).pathname + "@";
 const VERSION = "__VERSION__";
 const ARCHIVOS = __ARCHIVOS__;
 const HUELLAS = __HUELLAS__;
@@ -7,14 +8,21 @@ const CACHE = PREFIJO_CACHE + VERSION;
 
 self.addEventListener("install", evento => {
   evento.waitUntil((async () => {
+    // Al volver a una versión anterior, su caché puede seguir en uso: no se descarga ni se borra.
+    const existia = await caches.has(CACHE);
     const cache = await caches.open(CACHE);
+    if (existia) {
+      const guardados = await Promise.all(ARCHIVOS.map(ruta =>
+        cache.match(new URL(ruta, self.registration.scope).href)));
+      if (guardados.every(Boolean)) return;
+    }
     try {
       // Sin caché HTTP y con huella: si falta un archivo o es de otra versión, la instalación completa falla.
       await cache.addAll(ARCHIVOS.map((ruta, i) =>
         new Request(new URL(ruta, self.registration.scope).href, { cache: "reload", integrity: HUELLAS[i] })
       ));
     } catch (error) {
-      await caches.delete(CACHE);
+      if (!existia) await caches.delete(CACHE);
       throw error;
     }
   })());

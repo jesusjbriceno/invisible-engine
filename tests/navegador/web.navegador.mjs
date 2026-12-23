@@ -81,8 +81,17 @@ async function abrir(t, ruta) {
   return { pagina, errores, contexto };
 }
 
+// waitForFunction da por buena cualquier promesa; aquí se espera su resultado.
+async function esperar(pagina, condicion, argumento) {
+  const limite = Date.now() + 10_000;
+  while (!await pagina.evaluate(condicion, argumento)) {
+    assert.ok(Date.now() < limite, "tiempo de espera agotado");
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+}
+
 const esperarServiceWorker = pagina =>
-  pagina.waitForFunction(async () => {
+  esperar(pagina, async () => {
     const registro = await navigator.serviceWorker.ready;
     return !!navigator.serviceWorker.controller && !!registro.active &&
       registro.active.state === "activated" && !registro.waiting && !registro.installing;
@@ -177,6 +186,8 @@ test("Web: una actualización espera a cerrar las pestañas y conserva cachés d
   await pagina.evaluate(async () => {
     const cache = await caches.open("otro-proyecto-v1");
     await cache.put("/otro-proyecto/dato", new Response("conservar"));
+    // Otra copia de esta misma web, en una subcarpeta del mismo dominio.
+    await caches.open("invisible-engine-web-/invisible-engine/previa/@1");
   });
 
   const estudio = await readFile(path.join(origenCopia, "studio", "index.html"), "utf8");
@@ -191,7 +202,7 @@ test("Web: una actualización espera a cerrar las pestañas y conserva cachés d
   sitioActual = sitio2;
 
   await pagina.evaluate(() => navigator.serviceWorker.getRegistration("/invisible-engine/").then(r => r.update()));
-  await pagina.waitForFunction(async () => {
+  await esperar(pagina, async () => {
     const registro = await navigator.serviceWorker.getRegistration("/invisible-engine/");
     return !!(registro && registro.waiting);
   });
@@ -204,11 +215,12 @@ test("Web: una actualización espera a cerrar las pestañas y conserva cachés d
   await pagina.close();
   const estado = await nuevaPagina(t, contexto);
   await estado.pagina.goto(origen + "/estado");
-  await estado.pagina.waitForFunction(async ({ nuevo, viejo }) => {
+  await esperar(estado.pagina, async ({ nuevo, viejo }) => {
     const registro = await navigator.serviceWorker.getRegistration("/invisible-engine/");
     if (!registro || !registro.active || registro.waiting || registro.installing) return false;
     const claves = await caches.keys();
-    return claves.includes("invisible-engine-web-" + nuevo) && !claves.includes("invisible-engine-web-" + viejo);
+    const propia = "invisible-engine-web-/invisible-engine/@";
+    return claves.includes(propia + nuevo) && !claves.includes(propia + viejo);
   }, { nuevo: version2, viejo: version1 });
   const cachesFinales = await estado.pagina.evaluate(async () => {
     const claves = await caches.keys();
@@ -217,6 +229,7 @@ test("Web: una actualización espera a cerrar las pestañas y conserva cachés d
     return { claves, texto: respuesta ? await respuesta.text() : null };
   });
   assert.ok(cachesFinales.claves.includes("otro-proyecto-v1"));
+  assert.ok(cachesFinales.claves.includes("invisible-engine-web-/invisible-engine/previa/@1"));
   assert.equal(cachesFinales.texto, "conservar");
 
   const nueva = await nuevaPagina(t, contexto);
@@ -252,4 +265,34 @@ test("Web: no se instala si falta un archivo o no es de la misma versión", asyn
     assert.deepEqual(await pagina.evaluate(() => caches.keys()), [], caso);
     assert.equal(await pagina.evaluate(() => typeof ProyectoStudio), "object", caso);
   }
+});
+
+test("Web: volver a la versión en uso con un archivo ausente no pierde el modo sin conexión", async t => {
+  const base = await mkdtemp(path.join(os.tmpdir(), "web-vuelta-"));
+  t.after(() => rm(base, { recursive: true, force: true }));
+  t.after(() => { sitioActual = destino; });
+  const origenNuevo = path.join(base, "origen"), nuevo = path.join(base, "nuevo"), roto = path.join(base, "roto");
+  await cp(fileURLToPath(new URL("../../visor", import.meta.url)), origenNuevo, { recursive: true });
+  await writeFile(path.join(origenNuevo, "visor.css"), "/* nueva */");
+  await construirWeb({ origen: origenNuevo, destino: nuevo });
+  await construirWeb({ destino: roto });
+  await rm(path.join(roto, "NOTICE"));
+
+  const { pagina, errores, contexto } = await abrir(t, "studio/");
+  await esperarServiceWorker(pagina);
+  for (const sitio of [nuevo, roto]) {
+    sitioActual = sitio;
+    await pagina.evaluate(async () => {
+      const registro = await navigator.serviceWorker.getRegistration();
+      await registro.update().catch(() => {});
+      const sw = registro.installing;
+      while (sw?.state === "installing") {
+        await new Promise(resolve => sw.addEventListener("statechange", resolve, { once: true }));
+      }
+    });
+  }
+  await contexto.setOffline(true);
+  await pagina.reload();
+  await pagina.waitForFunction(() => typeof ProyectoStudio === "object");
+  assert.deepEqual(errores.filter(error => !/404/.test(error)), []);
 });
