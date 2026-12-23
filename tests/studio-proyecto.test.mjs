@@ -90,6 +90,7 @@ function cargarStudio() {
     },
     createElement(etiqueta) { return elemento(etiqueta); },
     querySelector() { return elemento("consulta"); },
+    querySelectorAll() { return []; },
     addEventListener() {}
   };
   const confirmaciones = [];

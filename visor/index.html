@@ -1,6 +1,38 @@
-<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Invisible Engine</title><link rel="stylesheet" href="visor.css"><header><strong>Invisible Engine</strong><a href="?abrir">Abrir escenario</a></header><main><h1>Invisible Engine</h1><div id="selector" hidden><label>Abrir escenario de Studio<input id="archivo" type="file" accept=".json"></label></div>
-<section class="visor" aria-label="Vista del escenario"><img id="base" elementtiming="vista-inicial" fetchpriority="high"  alt=""><img id="overlay" hidden alt=""><div id="cartelas"></div><aside id="map"><svg viewBox="0 0 160 148" role="img" aria-label="Plano del escenario"><g id="paths"></g><g id="nodes"></g><path id="marker" d="M0 -9 L6 6 L0 3 L-6 6 Z" fill="#ae3429" stroke="white"/></svg></aside></section><small id="pista" hidden></small><dialog id="cartela" aria-labelledby="obraTitulo"><h2 id="obraTitulo"></h2><p id="textoCartela"></p><form method="dialog"><button autofocus>Cerrar cartela</button></form></dialog>
-<small>Desliza sobre la imagen: izquierda o derecha para girar, arriba o abajo para avanzar o retroceder.</small><div class="nav"><div aria-live="polite"><strong id="estado">Cargando…</strong><small id="pos"></small></div><div class="buttons">
-<button disabled data-key="q">Q · Paso izq.</button><button disabled data-key="ArrowUp">↑ Avanzar</button><button disabled data-key="e">E · Paso der.</button>
-<button disabled data-key="ArrowLeft">← Girar</button><button disabled data-key="ArrowDown">↓ Retroceder</button><button disabled data-key="ArrowRight">Girar →</button></div></div>
-<section class="ajustes"><button id="toggle" class="maptoggle" aria-controls="map" aria-expanded="true">Ocultar minimapa</button><label>Transición de giro<select id="modo"><option value="sweep">Barrido horizontal</option><option value="mid">Vista intermedia a 45°</option></select></label><label>Duración del giro <output id="ms">150 ms</output><input id="dur" type="range" min="100" max="1200" step="50" value="150"></label></section><details id="metrics"><summary>Mediciones en este dispositivo</summary><p id="first">Primera vista · pendiente</p><p id="latency">Gira con un botón o deslizando sobre la escena para medir la respuesta.</p><p>La prueba repite cuatro giros desde la misma posición. Mantén la pestaña visible.</p><button id="run">Medir 20 vueltas</button> <button id="save">Guardar informe JSON</button><p id="memory" aria-live="polite"></p></details></main><script type="module" src="visor.js"></script></html>
+<!doctype html>
+<html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Invisible Engine</title><link rel="stylesheet" href="marca.css"><link rel="stylesheet" href="visor.css">
+<body class="claro">
+<header>
+  <div class="marca"><svg viewBox="0 0 1254 1254" aria-hidden="true"><path fill="#f5d34e" d="M627 190 1064 627 627 1064 190 627Z"/><path fill="#242b46" d="M627 358 878 609V830H813V635L627 449 441 635V830H376V609Z"/><path fill="#fffdf8" d="M627 527 757 657V850L718 817V678L627 587 536 678V817L497 850V657Z"/><path fill="#242b46" d="M627 643 683 699V787H571V699Z"/><path fill="#fffdf8" d="M571 786H683L771 862 627 1009 483 862Z"/><path fill="#242b46" fill-rule="evenodd" d="M627 128 1126 627 627 1126 128 627ZM627 248 248 627 627 1006 1006 627Z"/></svg><span>Invisible Engine</span></div>
+  <a href="?abrir">Abrir escenario</a>
+</header>
+<div class="banda"><h1>Invisible Engine</h1></div>
+<div class="mesa oscuro">
+  <div class="centro">
+    <div class="escena">
+      <section class="visor" aria-label="Vista del escenario"><img id="base" elementtiming="vista-inicial" fetchpriority="high" alt=""><img id="overlay" hidden alt=""><div id="cartelas"></div></section>
+      <small id="pista" hidden></small>
+    </div>
+    <div class="lado">
+      <div class="nav lugar" aria-live="polite"><strong id="estado" class="cargando">Cargando…</strong><small id="pos"></small></div>
+      <aside id="map" class="tarjeta" aria-label="Plano del escenario"><svg viewBox="0 0 160 148" role="img" aria-label="Plano del escenario"><g id="paths"></g><g id="nodes"></g><path id="marker" d="M0 -9 L6 6 L0 3 L-6 6 Z"/></svg></aside>
+      <div class="buttons mandos">
+        <button disabled data-key="q">Q · Paso izq.</button><button disabled data-key="ArrowUp">↑ Avanzar</button><button disabled data-key="e">E · Paso der.</button>
+        <button disabled data-key="ArrowLeft">← Girar</button><button disabled data-key="ArrowDown">↓ Retroceder</button><button disabled data-key="ArrowRight">Girar →</button>
+      </div>
+    </div>
+  </div>
+</div>
+<main class="pie">
+  <section id="selector" class="selector" hidden><label>Abrir escenario de Studio<input id="archivo" type="file" accept=".json"></label></section>
+  <small class="gesto">Desliza sobre la imagen: izquierda o derecha para girar, arriba o abajo para avanzar o retroceder.</small>
+  <details class="des" open><summary>Ajustes</summary><div class="cuerpo ajustes">
+    <button id="toggle" class="maptoggle" aria-controls="map" aria-expanded="true">Ocultar minimapa</button>
+    <label>Transición de giro<select id="modo"><option value="sweep">Barrido horizontal</option><option value="mid">Vista intermedia a 45°</option></select></label>
+    <label><span>Duración del giro · <output id="ms">150 ms</output></span><input id="dur" type="range" min="100" max="1200" step="50" value="150"></label>
+  </div></details>
+  <details class="des" id="metrics"><summary>Mediciones en este dispositivo</summary><div class="cuerpo">
+    <p id="first">Primera vista · pendiente</p><p id="latency">Gira con un botón o deslizando sobre la escena para medir la respuesta.</p><p>La prueba repite cuatro giros desde la misma posición. Mantén la pestaña visible.</p><button id="run">Medir 20 vueltas</button> <button id="save">Guardar informe JSON</button><p id="memory" aria-live="polite"></p>
+  </div></details>
+</main>
+<dialog id="cartela" aria-labelledby="obraTitulo"><h2 id="obraTitulo"></h2><p id="textoCartela"></p><form method="dialog"><button autofocus>Cerrar cartela</button></form></dialog>
+<script type="module" src="visor.js"></script></body></html>

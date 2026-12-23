@@ -36,8 +36,8 @@ test("La web construida incluye un manifiesto en español, iconos propios y el r
   assert.equal(manifiesto.lang, "es");
   assert.equal(manifiesto.start_url, "studio/");
   assert.equal(manifiesto.scope, "./");
-  assert.equal(manifiesto.background_color, "#111719");
-  assert.equal(manifiesto.theme_color, "#a2eccb");
+  assert.equal(manifiesto.background_color, "#fffdf8");
+  assert.equal(manifiesto.theme_color, "#242b46");
   for (const url of [manifiesto.start_url, manifiesto.scope, ...manifiesto.icons.map(i => i.src)]) {
     assert.doesNotMatch(url, /^(?:[a-z]+:|\/)/i, "las rutas del manifiesto son relativas: " + url);
   }
@@ -59,8 +59,12 @@ test("La web construida incluye un manifiesto en español, iconos propios y el r
   const svg = await readFile(path.join(destino, "iconos", "icono.svg"), "utf8");
   assert.doesNotMatch(svg, /<text\b/i, "el rombo se dibuja con formas");
   assert.match(svg, /<(?:path|polygon)\b/);
-  assert.match(svg, /#111719/);
-  assert.match(svg, /#a2eccb/);
+  assert.match(svg, /<rect[^>]*fill="#242b46"/);
+  assert.match(svg, /<path[^>]*fill="#f5d34e"/);
+  assert.match(svg, /<path[^>]*fill="#fffdf8"/);
+  assert.match(svg, /<path[^>]*fill="#c7e5ec"/);
+  assert.match(svg, /fill-rule="evenodd"/);
+  assert.doesNotMatch(svg, /#111719|#a2eccb/i);
 });
 
 test("Cada página construida enlaza manifiesto, iconos y registro externo según su profundidad", async t => {
@@ -108,7 +112,10 @@ test("sw.js precachea todos los archivos publicados menos él mismo y es determi
   for (const esperado of [
     "index.html", "studio/index.html", "visor.js", "studio/autoguardado.js",
     "escenarios/sala/escenario.json", "escenarios/galeria/vistas/umbral-0.svg",
-    "manifest.webmanifest", "iconos/icono-512.png", "registro.js", "LICENSE", "NOTICE"
+    "manifest.webmanifest", "iconos/icono-512.png", "registro.js", "LICENSE", "NOTICE",
+    "marca.css", "fuentes/dm-sans-latin-wght-normal.woff2",
+    "fuentes/space-grotesk-latin-wght-normal.woff2",
+    "fuentes/DM-Sans-OFL.txt", "fuentes/Space-Grotesk-OFL.txt"
   ]) {
     assert.ok(leerArchivos(swA).includes(esperado), esperado);
   }

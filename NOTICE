@@ -7,3 +7,10 @@ Bajo Apache License 2.0 (LICENSE), salvo blender/capturar.py.
 
 blender/capturar.py usa la API de Python de Blender y se distribuye bajo
 GNU General Public License 3.0 o posterior (blender/LICENSE-GPL-3.0.txt).
+
+Incluye las fuentes variables DM Sans y Space Grotesk, autoalojadas en
+visor/fuentes/, bajo SIL Open Font License 1.1:
+- DM Sans: Copyright 2014 The DM Sans Project Authors
+  (https://github.com/googlefonts/dm-fonts). Licencia en visor/fuentes/DM-Sans-OFL.txt.
+- Space Grotesk: Copyright 2020 The Space Grotesk Project Authors
+  (https://github.com/floriankarsten/space-grotesk). Licencia en visor/fuentes/Space-Grotesk-OFL.txt.
