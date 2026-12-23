@@ -32,6 +32,7 @@ test("Dockerfile: dos etapas con digests fijados, build npm ci y nginx sin root 
   assert.match(dockerfile, /COPY deploy\/nginx\/default\.conf\.template \/etc\/nginx\/templates\/default\.conf\.template/);
   assert.match(dockerfile, /^EXPOSE 8080$/m);
   assert.match(dockerfile, /^ENV SITE_INDEXABLE=false$/m);
+  assert.match(dockerfile, /^ENV NGINX_ENVSUBST_FILTER=\^SITE_$/m);
   assert.match(dockerfile, /^ARG SOURCE_KEY=local$/m);
   assert.match(dockerfile, /^ENV SITE_SOURCE_KEY=\$SOURCE_KEY$/m);
   assert.match(dockerfile, /LABEL dev\.invisible-universe\.source-key=\$SOURCE_KEY/);
@@ -54,7 +55,7 @@ test(".dockerignore excluye repositorio, dependencias, salida, material local, s
 test("nginx: /healthz responde ok <clave> de la imagen sin pasar por el registro de acceso", async () => {
   const conf = await leer("deploy/nginx/default.conf.template");
   assert.match(conf, /location = \/healthz \{\n\s+access_log off;\n\s+default_type text\/plain;\n\s+return 200 "ok \$\{SITE_SOURCE_KEY\}\\n";\n\s+\}/);
-  assert.match(conf, /"\/healthz"\s+"no-store";/);
+  assert.match(conf, /"200 \/healthz" "no-store";/);
 });
 
 test("nginx: cabeceras de seguridad en todas las respuestas y CSP solo frame-ancestors", async () => {
@@ -75,18 +76,18 @@ test("nginx: cabeceras de seguridad en todas las respuestas y CSP solo frame-anc
 test("nginx: caché, MIME, redirección relativa de Studio, 404 de ocultos, gzip y sin dominio fijo", async () => {
   const conf = await leer("deploy/nginx/default.conf.template");
   // Sin huella en los nombres, solo imágenes y fuentes se guardan sin revalidar.
-  const mapa = conf.match(/map \$uri \$cache_control \{\n([\s\S]*?)\n\}/)[1];
+  const mapa = conf.match(/map "\$status \$uri" \$cache_control \{\n([\s\S]*?)\n\}/)[1];
   const reglas = mapa.trim().split("\n").map(linea => linea.trim().replace(/\s+/g, " "));
   assert.deepEqual(reglas, [
-    '"/healthz" "no-store";',
-    '"~*\\.(?:svg|png|jpe?g|webp|avif|ico|woff2?)$" "public, max-age=3600";',
+    '"200 /healthz" "no-store";',
+    '"~*^(?:200|206|304) .*\\.(?:svg|png|jpe?g|webp|avif|ico|woff2?)$" "public, max-age=3600";',
     'default "no-cache";'
   ]);
   assert.doesNotMatch(conf, /immutable|31536000/);
   assert.match(conf, /application\/manifest\+json\s+webmanifest;/);
   assert.match(conf, /font\/woff2\s+woff2;/);
   assert.match(conf, /text\/javascript\s+js;/);
-  assert.match(conf, /location = \/studio \{\n\s+return 301 \/studio\/;\n\s+\}/);
+  assert.match(conf, /location = \/studio \{\n\s+return 301 \/studio\/\$is_args\$args;\n\s+\}/);
   assert.match(conf, /absolute_redirect off;/);
   assert.match(conf, /location ~ \/\\\. \{\n\s+return 404;\n\s+\}/);
   assert.match(conf, /server_tokens off;/);

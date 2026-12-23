@@ -45,6 +45,10 @@ USER 101
 # Por defecto sin indexar; se cambia al reiniciar el contenedor, sin recompilar.
 ENV SITE_INDEXABLE=false
 
+# Al arrancar solo se sustituyen las variables SITE_*: otra variable del entorno
+# llamada, por ejemplo, `uri` no debe reemplazar a la de nginx en la plantilla.
+ENV NGINX_ENVSUBST_FILTER=^SITE_
+
 # La plantilla de nginx se procesa al arrancar con las variables de entorno
 # (SITE_INDEXABLE y SITE_SOURCE_KEY); /healthz responde `ok <clave>`.
 COPY deploy/nginx/default.conf.template /etc/nginx/templates/default.conf.template

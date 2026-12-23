@@ -52,8 +52,9 @@ async function esperar(pagina, condicion, argumento) {
 
 const esperarServiceWorker = pagina =>
   esperar(pagina, async () => {
-    const registro = await navigator.serviceWorker.ready;
-    return !!navigator.serviceWorker.controller && !!registro.active &&
+    // `ready` no se resuelve nunca si el registro falla: se consulta el estado.
+    const registro = await navigator.serviceWorker.getRegistration();
+    return !!navigator.serviceWorker.controller && !!registro?.active &&
       registro.active.state === "activated" && !registro.waiting && !registro.installing;
   });
 

@@ -28,6 +28,7 @@ const SEGURIDAD = {
 };
 
 let total = 0;
+let arrancados = 0;
 const contenedores = [];
 
 const dormir = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -109,6 +110,7 @@ async function arrancar(etiqueta, nombre, entorno = {}) {
   // Se registra antes de arrancar: un fallo a medias también debe limpiarse.
   contenedores.push(nombre);
   const resultado = docker(args);
+  arrancados += 1;
   const id = resultado.stdout.trim();
   afirmar(id.length > 0, `no se pudo identificar el contenedor ${nombre}`);
 
@@ -279,6 +281,26 @@ async function principal() {
     comprobarSeguridad(inexistente, "/no-existe.html");
     comprobarNoindex(inexistente, "/no-existe.html");
 
+    for (const ruta of ["/%2egit/config", "/..%2f", "/50x.html"]) {
+      const respuesta = await pedir(puerto, ruta);
+      afirmar([400, 404].includes(respuesta.estado), `${ruta}: se esperaba 400 o 404 y se recibió ${respuesta.estado}`);
+      comprobarSeguridad(respuesta, ruta);
+    }
+    for (const ruta of ["/iconos/no-existe.png", "/no-existe.woff2"]) {
+      const respuesta = await pedir(puerto, ruta);
+      afirmar(respuesta.estado === 404 && respuesta.cabeceras["cache-control"] === "no-cache",
+        `${ruta}: se esperaba 404 con Cache-Control: no-cache y se recibió ${respuesta.estado} ${respuesta.cabeceras["cache-control"]}`);
+    }
+
+    // Revalidación con ETag.
+    const revalidado = await pedir(puerto, "/visor.css", { cabeceras: { "If-None-Match": css.cabeceras.etag } });
+    afirmar(revalidado.estado === 304, `/visor.css revalidado: se esperaba 304 y se recibió ${revalidado.estado}`);
+    comprobarSeguridad(revalidado, "/visor.css revalidado");
+
+    // La redirección conserva la consulta y no repite el Host recibido.
+    const conConsulta = await pedir(puerto, "/studio?x=1", { cabeceras: { Host: "otro.invalid:9999" } });
+    afirmar(conConsulta.cabeceras.location === "/studio/?x=1", `/studio?x=1 : Location inesperada ${conConsulta.cabeceras.location}`);
+
     // Proceso sin root.
     const uid = docker(["exec", principal.nombre, "id", "-u"]).stdout.trim();
     afirmar(uid !== "0", `el proceso dentro del contenedor corre como root (uid ${uid})`);
@@ -300,15 +322,22 @@ async function principal() {
     const portadaMayusculas = await pedir(mayusculas.puerto, "/");
     afirmar(portadaMayusculas.estado === 200, "TRUE / : se esperaba 200 y se recibió " + portadaMayusculas.estado);
     comprobarNoindex(portadaMayusculas, "SITE_INDEXABLE=TRUE /");
+
+    // 4. Variables ajenas con nombre de variable de nginx no alteran la plantilla.
+    const ajenas = await arrancar(etiqueta, `probar-imagen-ajenas-${sufijo}`, { uri: "zz", cache_control: "zz" });
+    const iconoAjenas = await pedir(ajenas.puerto, "/iconos/icono.svg");
+    afirmar(iconoAjenas.cabeceras["cache-control"] === "public, max-age=3600",
+      `variables ajenas: Cache-Control inesperado ${iconoAjenas.cabeceras["cache-control"]}`);
   } finally {
     limpiar();
   }
 
-  console.log(`Prueba de humo superada: ${total} comprobaciones en 3 contenedores.`);
+  console.log(`Prueba de humo superada: ${total} comprobaciones en ${arrancados} contenedores.`);
   return 0;
 }
 
 process.once("SIGINT", () => { limpiar(); process.exit(130); });
+process.once("SIGHUP", () => { limpiar(); process.exit(129); });
 process.once("SIGTERM", () => { limpiar(); process.exit(143); });
 
 try {

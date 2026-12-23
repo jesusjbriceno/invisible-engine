@@ -14,12 +14,13 @@ map "${SITE_INDEXABLE}" $x_robots_tag {
 
 # Caché por forma de URI. Los nombres de archivo no llevan huella: el código, los
 # estilos y los datos se revalidan siempre (ETag), para que un despliegue no mezcle
-# HTML nuevo con JS o CSS anteriores. Solo imágenes y fuentes reciben caché corta. Un map evita poner add_header en cada location y perder las
+# HTML nuevo con JS o CSS anteriores. Solo imágenes y fuentes reciben caché corta,
+# y solo si existen: un 404 guardado las daría por ausentes tras publicarlas. Un map evita poner add_header en cada location y perder las
 # cabeceras heredadas.
-map $uri $cache_control {
-    "/healthz"                          "no-store";
-    "~*\.(?:svg|png|jpe?g|webp|avif|ico|woff2?)$" "public, max-age=3600";
-    default                             "no-cache";
+map "$status $uri" $cache_control {
+    "200 /healthz" "no-store";
+    "~*^(?:200|206|304) .*\.(?:svg|png|jpe?g|webp|avif|ico|woff2?)$" "public, max-age=3600";
+    default "no-cache";
 }
 
 # Cabeceras equivalentes a servir-visor.mjs en todas las respuestas, también
@@ -82,7 +83,7 @@ server {
 
     # /studio -> /studio/ con redirección relativa (no expone host ni 8080).
     location = /studio {
-        return 301 /studio/;
+        return 301 /studio/$is_args$args;
     }
 
     location = / {
