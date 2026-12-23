@@ -1,0 +1,87 @@
+# Despliegue en Coolify
+
+Studio y el visor se publican como una imagen de nginx que Coolify descarga y sirve. El recurso va en el **mismo proyecto de Coolify que la web de Universo Invisible**, con su propio subdominio.
+
+En esta guía, `engine.example.com` es un ejemplo: sustitúyelo por el subdominio elegido. La dirección real solo se escribe en Coolify, Cloudflare y GitHub; el código no la conoce.
+
+> **Antes de empezar:** la imagen `ghcr.io/jesusjbriceno/invisible-engine` tiene que existir. Hasta que el flujo de publicación de GitHub Actions la suba por primera vez, Coolify no tendrá nada que descargar.
+
+## Qué se configura y dónde
+
+| Valor | Dónde | Ejemplo |
+| --- | --- | --- |
+| Dominio | Coolify → *Domains*, y Cloudflare → *DNS* | `engine.example.com` |
+| `ENGINE_IMAGE_TAG` | Coolify → variables del recurso | `latest` |
+| `SITE_INDEXABLE` | Coolify → variables del recurso | `false` |
+| `SITE_URL` | GitHub → entorno `Producción`, **variable** | `https://engine.example.com` |
+| `COOLIFY_WEBHOOK_URL` | GitHub → entorno `Producción`, **secreto** | ver [`.env.example`](../.env.example) |
+| `COOLIFY_API_TOKEN` | GitHub → entorno `Producción`, **secreto** | ver [`.env.example`](../.env.example) |
+
+`.env.example` reúne los nombres con datos de ejemplo. Git ignora cualquier otro archivo `.env*`; no guardes valores reales en el repositorio.
+
+## 1. Cloudflare: el subdominio
+
+1. En la zona del dominio, crea un registro para el subdominio (`engine`) que apunte al servidor de Coolify, igual que los de la web: `A` con su IPv4 y, si la tiene, `AAAA` con su IPv6.
+2. Usa el mismo modo de proxy que ya tienen los registros de la web. Si está activo, el cifrado debe ser *Full (strict)*.
+3. Con el proxy activo, revisa dos ajustes:
+   - ***Browser Cache TTL*: *Respect Existing Headers*.** Otro valor puede alargar la caché de `sw.js` y retrasar las actualizaciones de la aplicación instalada.
+   - ***Rocket Loader* y la inyección automática de *Web Analytics*: desactivados** para este subdominio. Añaden scripts que la política de seguridad de Studio y del visor bloquea.
+
+## 2. Coolify: el recurso
+
+1. Abre el proyecto de Universo Invisible → **New Resource** → este repositorio, rama `main`.
+2. **Build pack**: *Docker Compose*. **Base directory**: `/`. **Docker Compose location**: `/deploy/coolify/engine.compose.yaml`.
+3. **Auto deploy: desactivado.** Despliega el flujo de GitHub, cuando la imagen ya está probada y analizada.
+4. **Domains** → servicio `engine` → `https://engine.example.com:8080`. El sufijo `:8080` indica al proxy el puerto del contenedor; la dirección pública sigue siendo la 443.
+5. **Variables**: `ENGINE_IMAGE_TAG` = `latest` y `SITE_INDEXABLE` = `false`.
+6. Si el paquete de GHCR es privado, el servidor necesita la credencial de lectura que ya usa la web (*Registries* → GHCR). Si lo haces público, no hace falta ninguna.
+
+## 3. GitHub: el entorno
+
+En *Settings → Environments*, crea `Producción` (con acento), limita su despliegue a la rama `main` y añade:
+
+- **Variable** `SITE_URL`: la dirección pública, sin barra final.
+- **Secreto** `COOLIFY_WEBHOOK_URL`: aparece en *Webhooks*, dentro del recurso de Coolify. Es la de este recurso, no la de la web.
+- **Secreto** `COOLIFY_API_TOKEN`: una clave de *Keys & Tokens* con permiso de despliegue.
+
+## 4. Comprobar el despliegue
+
+```bash
+curl -s  https://engine.example.com/healthz   # ok <clave de contenido>
+curl -sI https://engine.example.com/studio/   # 200, Cache-Control: no-cache y X-Robots-Tag: noindex, nofollow
+```
+
+`ok <clave>` identifica el contenido de la imagen que está en marcha. Después, en un navegador:
+
+- [ ] Studio abre, guarda el borrador y lo recupera al recargar.
+- [ ] Tras una primera visita, Studio y el visor abren sin conexión.
+- [ ] Studio se puede instalar como aplicación.
+- [ ] La consola no muestra errores de la política de seguridad.
+
+## Permitir la indexación
+
+Cambia `SITE_INDEXABLE` a `true` en Coolify y vuelve a desplegar. Solo vale ese texto exacto; con cualquier otro, el sitio sigue enviando `noindex, nofollow`.
+
+## Volver a una versión anterior
+
+1. Pon en `ENGINE_IMAGE_TAG` una etiqueta publicada, por ejemplo `v0.3.0`, y vuelve a desplegar.
+2. Cuando esté resuelto, devuélvela a `latest`. Si se queda fija, los despliegues siguientes no cambiarán nada.
+
+Coolify detiene el contenedor anterior antes de arrancar el nuevo: cada despliegue interrumpe el servicio unos segundos.
+
+## Cambio de dirección: avisar antes
+
+El navegador guarda los borradores y las aplicaciones instaladas **por dirección**. No pasan de GitHub Pages al subdominio nuevo, ni de un subdominio a otro. Antes de cambiar:
+
+1. En la dirección antigua, pulsa **Guardar proyecto** para descargar el borrador.
+2. En la nueva, usa **Abrir** para recuperarlo e instala la aplicación de nuevo.
+
+## Problemas frecuentes
+
+| Síntoma | Causa probable |
+| --- | --- |
+| Coolify no puede descargar la imagen | Aún no se ha publicado, la etiqueta no existe o falta la credencial de GHCR |
+| `/healthz` responde una clave antigua | El despliegue no ha llegado, o `ENGINE_IMAGE_TAG` sigue fijada a otra versión |
+| Error 502 o 504 | El dominio de Coolify no lleva `:8080`, o el contenedor no está sano |
+| Bucle de redirecciones | Cloudflare está en modo *Flexible*; usa *Full (strict)* |
+| La aplicación instalada no se actualiza | Cierra todas sus pestañas y ventanas; revisa *Browser Cache TTL* en Cloudflare |

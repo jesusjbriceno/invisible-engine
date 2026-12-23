@@ -2,6 +2,8 @@
 node_modules/
 _site/
 .env*
+# Solo nombres y datos de ejemplo; los valores reales van en Coolify y GitHub
+!.env.example
 *.privado.*
 *.zip
 
