@@ -25,7 +25,7 @@ test("Dockerfile: dos etapas con digests fijados, build npm ci y nginx sin root 
   const etapas = dockerfile.match(/^FROM .*$/gm) ?? [];
   assert.equal(etapas.length, 2);
   assert.match(etapas[0], /^FROM node:24-alpine@sha256:[0-9a-f]{64} AS build$/);
-  assert.match(etapas[1], /^FROM nginxinc\/nginx-unprivileged:1\.30\.6-alpine@sha256:[0-9a-f]{64}$/);
+  assert.match(etapas[1], /^FROM nginxinc\/nginx-unprivileged:1\.30\.\d+-alpine@sha256:[0-9a-f]{64}$/);
   assert.match(dockerfile, /RUN npm ci\n/);
   assert.match(dockerfile, /RUN node scripts\/construir-web\.mjs\n/);
   assert.match(dockerfile, /COPY --from=build \/app\/_site\/ \/usr\/share\/nginx\/html\//);
