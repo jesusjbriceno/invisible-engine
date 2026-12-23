@@ -577,3 +577,52 @@ test("Studio: cambiar de idioma conserva el trabajo, el aviso y la elección", a
   assert.equal(await pagina.locator("#reset").textContent(), "New");
   assert.deepEqual(errores, []);
 });
+
+test("Studio: el idioma y el visor quedan a la derecha, separados de las acciones del proyecto", async t => {
+  const contexto = await nuevoContexto(t);
+  const { pagina } = await abrirStudio(t, contexto);
+  await pagina.waitForFunction(() => !document.body.inert);
+  const caja = id => pagina.locator(id).boundingBox();
+  for (const locale of ["es", "en"]) {
+    for (const ancho of [1440, 1212, 1181, 1180, 900, 851, 390, 320]) {
+      await pagina.setViewportSize({ width: ancho, height: 844 });
+      const movil = ancho <= 850;
+      if (movil) await pagina.locator(".menu > summary").click();
+      const [exportar, visor, idioma, recorrer] = [await caja("#exportar"), await caja("#visor"), await caja("#idioma"), await caja("#preview")];
+      const donde = locale + " " + ancho;
+      if (movil) {
+        assert.ok(visor.y - (exportar.y + exportar.height) > 12, donde + ": separados en el menú");
+        await pagina.locator(".menu > summary").click();
+      } else {
+        assert.ok(visor.x - (exportar.x + exportar.width) >= 32, donde + ": separados de exportar");
+        assert.ok(idioma.x > visor.x && recorrer.x > idioma.x && recorrer.x - (idioma.x + idioma.width) <= 24, donde + ": junto a Recorrer");
+        const nuevo = await caja("#reset");
+        for (const otra of [nuevo, exportar, idioma]) assert.ok(Math.abs(otra.y - recorrer.y) < 2, donde + ": en la misma fila");
+      }
+      for (const { height } of [visor, idioma]) assert.ok(height > 43.9, donde + ": alto " + height);
+      const apretadas = await pagina.locator("[role=tab]").evaluateAll(pestanas => pestanas.filter(p => {
+        const texto = document.createRange();
+        texto.selectNodeContents(p);
+        const dentro = texto.getBoundingClientRect(), fuera = p.getBoundingClientRect();
+        return dentro.left < fuera.left + 2 || dentro.right > fuera.right - 2;
+      }).map(p => p.textContent));
+      assert.deepEqual(apretadas, [], donde + ": pestañas");
+      assert.equal(await pagina.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, donde + ": desborda");
+    }
+    await pagina.setViewportSize({ width: 1440, height: 844 });
+    if (locale === "es") await pagina.click("#idioma");
+  }
+});
+
+test("Studio: se vuelve al visor y el borrador sigue ahí al regresar", async t => {
+  const contexto = await nuevoContexto(t);
+  const { pagina } = await abrirStudio(t, contexto);
+  await pagina.waitForFunction(() => !document.body.inert);
+  await cambiarTitulo(pagina, "Casa Norte");
+  await esperarEstado(pagina, ESTADO_GUARDADO);
+  await pagina.getByRole("link", { name: "Ir al visor" }).click();
+  await pagina.waitForURL("**/index.html");
+  await pagina.getByRole("link", { name: "Crear con Studio" }).click();
+  await esperarEstado(pagina, ESTADO_RESTAURADO);
+  assert.equal(await pagina.locator("#title").inputValue(), "Casa Norte");
+});
