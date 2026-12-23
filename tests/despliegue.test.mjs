@@ -40,9 +40,10 @@ test("cada variable del compose y de la guía está en el ejemplo", async () => 
 test("ningún archivo de despliegue fija el subdominio real", async () => {
   for (const archivo of [COMPOSE, EJEMPLO, GUIA]) {
     const texto = await leer(archivo);
-    assert.doesNotMatch(texto, /universo-invisible\.es|invisible-universe\.com/, archivo);
+    // Se afirma un booleano para que un fallo no imprima el archivo en el registro.
+    assert.ok(!/universo-invisible\.es|invisible-universe\.com/.test(texto), `${archivo} lleva un dominio real`);
     for (const [, host] of texto.matchAll(/https:\/\/((?:engine|coolify)\.[a-z.-]+)/g)) {
-      assert.match(host, /\.example\.com$/, `${archivo}: ${host}`);
+      assert.ok(host.endsWith(".example.com"), `${archivo} lleva una dirección que no es de ejemplo`);
     }
   }
 });
