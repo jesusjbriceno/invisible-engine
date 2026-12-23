@@ -1,0 +1,109 @@
+# Invisible Engine — sitio estático construido (_site/) servido por nginx sin root.
+#
+# La imagen hornea el contenido y nginx-unprivileged escucha en 8080. Este
+# archivo se procesa al arrancar como plantilla (/etc/nginx/templates/*.template):
+# SITE_INDEXABLE y SITE_SOURCE_KEY se leen del entorno, sin recompilar la imagen.
+# Ningún nombre de dominio está fijado aquí: el proxy decide el host.
+
+# Interruptor de indexación en tiempo de ejecución. Solo el texto exacto
+# "true" en minúsculas la activa; la expresión regular distingue mayúsculas.
+map "${SITE_INDEXABLE}" $x_robots_tag {
+    "~^true$" "";
+    default "noindex, nofollow";
+}
+
+# Caché por forma de URI. Los nombres de archivo no llevan huella: el código, los
+# estilos y los datos se revalidan siempre (ETag), para que un despliegue no mezcle
+# HTML nuevo con JS o CSS anteriores. Solo imágenes y fuentes reciben caché corta,
+# y solo si existen: un 404 guardado las daría por ausentes tras publicarlas. Un map evita poner add_header en cada location y perder las
+# cabeceras heredadas.
+map "$status $uri" $cache_control {
+    "200 /healthz" "no-store";
+    "~*^(?:200|206|304) .*\.(?:svg|png|jpe?g|webp|avif|ico|woff2?)$" "public, max-age=3600";
+    default "no-cache";
+}
+
+# Cabeceras equivalentes a servir-visor.mjs en todas las respuestas, también
+# errores y redirecciones (always). Van en contexto http y ninguna location
+# define su propio add_header, que descartaría la herencia. La CSP de cabecera
+# solo añade frame-ancestors 'none', que una etiqueta meta no puede llevar: la
+# CSP con los hashes de cada HTML sigue en su etiqueta meta.
+add_header Content-Security-Policy "frame-ancestors 'none'" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "no-referrer" always;
+add_header X-Frame-Options "DENY" always;
+add_header Cross-Origin-Opener-Policy "same-origin" always;
+add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+add_header X-Robots-Tag $x_robots_tag always;
+add_header Cache-Control $cache_control always;
+
+server {
+    listen 8080 default_server;
+    listen [::]:8080 default_server;
+    server_name _;
+
+    server_tokens off;
+    absolute_redirect off;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # MIME explícito para lo que sirve _site/, incluidos .webmanifest, .woff2 y .js.
+    types {
+        text/html                                html htm;
+        text/css                                 css;
+        text/javascript                          js;
+        text/javascript                          mjs;
+        application/json                         json;
+        application/manifest+json                webmanifest;
+        image/svg+xml                            svg svgz;
+        image/png                                png;
+        image/jpeg                               jpg jpeg;
+        image/webp                               webp;
+        image/avif                               avif;
+        image/x-icon                             ico;
+        font/woff2                               woff2;
+        font/woff                                woff;
+        text/plain                               txt;
+    }
+    default_type text/plain;
+
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_min_length 256;
+    gzip_comp_level 6;
+    gzip_types text/plain text/css text/javascript application/javascript application/json application/xml application/manifest+json image/svg+xml;
+
+    # Salud: responde `ok <clave de contenido>` como la web de referencia.
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok ${SITE_SOURCE_KEY}\n";
+    }
+
+    # /studio -> /studio/ con redirección relativa (no expone host ni 8080).
+    location = /studio {
+        return 301 /studio/$is_args$args;
+    }
+
+    location = / {
+        try_files /index.html =404;
+    }
+
+    location = /studio/ {
+        try_files /studio/index.html =404;
+    }
+
+    # Archivos ocultos y directorios sin portada: 404, nunca listado ni 403.
+    location ~ /\. {
+        return 404;
+    }
+
+    location ~ /$ {
+        return 404;
+    }
+
+    location / {
+        try_files $uri =404;
+    }
+}

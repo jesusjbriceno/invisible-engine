@@ -1,0 +1,40 @@
+# Contexto de construcción: solo entran los archivos que necesita la imagen
+# (manifiestos, scripts/construir-web.mjs, servir-visor.mjs, visor/, pwa/,
+# LICENSE, NOTICE y deploy/nginx/). Todo lo demás queda fuera.
+
+# control de versiones y metadatos del repositorio
+.git
+.gitignore
+.github
+
+# dependencias instaladas (node_modules es un enlace en local)
+node_modules
+**/node_modules
+
+# salida de construcción y material local
+_site
+**/_site
+.local
+**/.local
+odd
+design
+laboratorio
+blender
+docs
+tests
+**/tests
+
+# archivos de entorno (nunca se empaquetan)
+.env
+.env.*
+**/.env
+**/.env.*
+*.env
+
+# escenarios y datos privados del equipo
+visor/escenarios/local
+**/escenarios/local
+*.privado.*
+**/*.privado.*
+
+*.log

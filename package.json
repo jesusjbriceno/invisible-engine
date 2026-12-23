@@ -10,6 +10,7 @@
   "scripts": {
     "build": "node visor/compilar.mjs",
     "construir:web": "node scripts/construir-web.mjs",
+    "probar:imagen": "node scripts/probar-imagen.mjs",
     "capturar": "node scripts/capturar-blender.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --test",
