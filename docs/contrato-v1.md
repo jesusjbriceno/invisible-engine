@@ -84,7 +84,7 @@ Los límites dejan holgura para visitas de cientos de posiciones y para fotos de
 
 ## Errores
 
-`preparar` lanza siempre un `Error` con un mensaje en español que nombra el campo o la regla incumplida; nunca debe escapar un `TypeError` ni otra excepción nativa ante un manifiesto mal formado. Algunos ejemplos de mensajes:
+`preparar` lanza siempre un `Error` con un mensaje en español que nombra el campo o la regla incumplida; la interfaz lo traduce al mostrarlo en inglés (`visor/idioma.ts`); nunca debe escapar un `TypeError` ni otra excepción nativa ante un manifiesto mal formado. Algunos ejemplos de mensajes:
 
 - `Manifiesto inválido: debe ser un objeto`
 - `Base inválida`

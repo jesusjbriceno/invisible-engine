@@ -44,7 +44,7 @@ after(async () => {
 });
 
 async function abrir(t, { ruta = "/index.html", preparar, ...opciones } = {}) {
-  const contexto = await navegador.newContext({ viewport: { width: 1000, height: 900 }, ...opciones });
+  const contexto = await navegador.newContext({ locale: "es-ES", viewport: { width: 1000, height: 900 }, ...opciones });
   t.after(() => contexto.close());
   const pagina = await contexto.newPage();
   pagina.setDefaultTimeout(10_000);
@@ -338,4 +338,34 @@ test("Visor: la foto no se recorta y los mandos disponibles destacan", async t =
   // Las cartelas se colocan en porcentajes de la imagen completa.
   assert.deepEqual(estilos, { base: "fill", overlay: "fill", disponible: "rgb(245, 211, 78)" });
   assert.deepEqual(errores, []);
+});
+
+test("El visor cambia de idioma sin perder la posición", async t => {
+  const { pagina, errores } = await abrir(t);
+  const girar = pagina.locator('button[data-key="ArrowRight"]').first();
+  await pagina.waitForFunction(() => !document.querySelector('button[data-key="ArrowRight"]').disabled);
+  await girar.click();
+  await pagina.waitForFunction(() => / · Este$/.test(document.getElementById("estado").textContent));
+  await pagina.click("#toggle");
+  await pagina.click("#idioma");
+  assert.match(await pagina.locator("#estado").textContent(), / · East$/);
+  assert.match(await pagina.locator("#base").getAttribute("alt"), /^View from .+ facing east$/);
+  assert.equal(await girar.textContent(), "Turn →");
+  assert.equal(await pagina.locator("#toggle").textContent(), "Show minimap");
+  assert.match(await pagina.locator("#first").textContent(), /^First view · /);
+  assert.equal(await pagina.evaluate(() => document.documentElement.lang), "en");
+  await pagina.click("#idioma");
+  assert.match(await pagina.locator("#estado").textContent(), / · Este$/);
+  assert.equal(await pagina.locator("#toggle").textContent(), "Mostrar minimapa");
+  assert.deepEqual(errores, []);
+});
+
+test("El visor muestra en inglés los errores al abrir un escenario", async t => {
+  const { pagina } = await abrir(t, { ruta: "/index.html?abrir", locale: "en-US" });
+  assert.equal(await pagina.locator("#estado").textContent(), "Select the scenario exported from Studio.");
+  await pagina.locator("#archivo").setInputFiles({ name: "a.json", mimeType: "application/json", buffer: Buffer.from('{"version":2}') });
+  await pagina.waitForFunction(() => /^Error loading the scenario: /.test(document.getElementById("estado").textContent));
+  assert.equal(await pagina.locator("#estado").textContent(), "Error loading the scenario: Invalid field version");
+  await pagina.click("#idioma");
+  assert.equal(await pagina.locator("#estado").textContent(), "Error al cargar el escenario: Campo version inválido");
 });

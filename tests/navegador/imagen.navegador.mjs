@@ -21,7 +21,7 @@ after(async () => {
 });
 
 async function nuevoContexto(t) {
-  const contexto = await navegador.newContext();
+  const contexto = await navegador.newContext({ locale: "es-ES" });
   t.after(() => contexto.close());
   return contexto;
 }
