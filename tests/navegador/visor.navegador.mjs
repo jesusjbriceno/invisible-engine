@@ -369,3 +369,36 @@ test("El visor muestra en inglés los errores al abrir un escenario", async t =>
   await pagina.click("#idioma");
   assert.equal(await pagina.locator("#estado").textContent(), "Error al cargar el escenario: Campo version inválido");
 });
+
+test("El dominio decide el idioma de la primera visita y el botón sigue mandando", async t => {
+  const conDominios = await chromium.launch({ args: ["--host-resolver-rules=MAP *.example.com 127.0.0.1, MAP *.example.es 127.0.0.1"] });
+  t.after(() => conDominios.close());
+  const puerto = new URL(origen).port;
+  for (const [dominio, locale, idioma, otro] of [["engine.example.com", "es-ES", "en", "es"], ["engine.example.es", "en-US", "es", "en"]]) {
+    const pagina = await conDominios.newPage({ locale });
+    for (const ruta of ["/index.html", "/studio/index.html"]) {
+      await pagina.goto("http://" + dominio + ":" + puerto + ruta);
+      assert.equal(await pagina.evaluate(() => document.documentElement.lang), idioma, dominio + ruta);
+    }
+    await pagina.click("#idioma");
+    await pagina.reload();
+    assert.equal(await pagina.evaluate(() => document.documentElement.lang), otro, dominio);
+  }
+});
+
+test("La portada del visor lleva a Studio; un escenario compartido, no", async t => {
+  for (const ancho of [1440, 390, 320]) {
+    const { pagina } = await abrir(t, { viewport: { width: ancho, height: 844 } });
+    const boton = pagina.getByRole("link", { name: "Crear con Studio" });
+    await boton.waitFor();
+    assert.ok((await boton.boundingBox()).height >= 44);
+    assert.equal(await pagina.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, String(ancho));
+    await boton.click();
+    await pagina.waitForURL("**/studio/index.html");
+    assert.match(await pagina.title(), /Studio/);
+  }
+  const selector = await abrir(t, { ruta: "/index.html?abrir" });
+  assert.equal(await selector.pagina.locator("#studio").isVisible(), true);
+  const compartido = await abrir(t, { ruta: "/index.html?escenario=escenarios/galeria/escenario.json" });
+  assert.equal(await compartido.pagina.locator("#studio").isVisible(), false);
+});

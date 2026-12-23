@@ -10,6 +10,14 @@ updates:
     schedule:
       interval: weekly
     target-branch: develop
+    ignore:
+      # Node acompaña a `engines` de package.json: se sube a mano, con el proyecto.
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+      # Las versiones menores impares de nginx son su rama de desarrollo. Pasar de
+      # una estable a otra se hace a mano; las correcciones siguen llegando.
+      - dependency-name: nginxinc/nginx-unprivileged
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
   - package-ecosystem: npm
     directory: /
     schedule:

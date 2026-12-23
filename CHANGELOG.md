@@ -2,6 +2,12 @@
 
 ## Sin publicar
 
+## 0.5.0 - 2026-12-23
+
+- La portada del visor lleva a Studio con el botón «Crear con Studio». No aparece al abrir un escenario compartido con `?escenario=`.
+- En la primera visita, un dominio `.es` se abre en español y uno `.com`, en inglés. En los demás sigue decidiendo el navegador. La última elección y `?idioma=` mandan sobre el dominio.
+- GitHub Pages puede redirigir a la dirección nueva con la variable `PAGES_REDIRECT_URL`, conservando los parámetros. Quien tuviera la web instalada la deja de ver al cerrar sus pestañas.
+
 ## 0.4.0 - 2026-12-23
 
 - Studio y el visor adoptan la identidad visual de Universo Invisible (dirección C, «Mesa de trabajo»): paleta amarilla, azul tinta y celeste y blanca; fuentes DM Sans y Space Grotesk autoalojadas con sus licencias, precargadas sin conexión y servidas con su tipo MIME; icono Umbral en tinta; y manifiesto con colores coherentes. La política de seguridad incluye `font-src 'self'`.

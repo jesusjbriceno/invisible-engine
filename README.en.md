@@ -4,9 +4,9 @@
 
 Experimental browser engine for walking through linked still images. A directed graph controls movement. The viewer updates position and heading after each successful transition.
 
-Use it online, with nothing to install: [Studio](https://jesusjbriceno.github.io/invisible-engine/studio/), [the room](https://jesusjbriceno.github.io/invisible-engine/) or [the gallery](https://jesusjbriceno.github.io/invisible-engine/?escenario=escenarios/galeria/escenario.json). Studio processes photos in your browser and never uploads them. It also saves the draft automatically on your device when the browser allows it; otherwise, save your draft before closing the tab.
+Use it online, with nothing to install: [Studio](https://engine.invisible-universe.com/studio/), [the room](https://engine.invisible-universe.com/) or [the gallery](https://engine.invisible-universe.com/?escenario=escenarios/galeria/escenario.json). Studio processes photos in your browser and never uploads them. It also saves the draft automatically on your device when the browser allows it; otherwise, save your draft before closing the tab.
 
-Studio and the viewer are available in English and Spanish. The “EN”/“ES” button switches language instantly and remembers your choice; the first time, the browser language is used. To link to a specific language, add `?idioma=en` or `?idioma=es` to the address. Names and labels in each scenario are shown as written.
+Studio and the viewer are available in English and Spanish. The “EN”/“ES” button switches language instantly and remembers your choice; the first time, it depends on the domain (`.es` in Spanish, `.com` in English) or, on any other domain, on your browser. To link to a specific language, add `?idioma=en` or `?idioma=es` to the address. Names and labels in each scenario are shown as written.
 
 You can also install Studio as a web app (PWA) from the browser (“Install app” in Chrome or Edge, “Add to Home Screen” in Safari) and use it offline after the first visit. The installed app opens Studio and its scope also covers the viewer. Installation and offline mode are only available in the built site from `npm run construir:web`, not in the source pages or when opening the HTML as a file. Updates download in the background and are not applied until you close every open tab of the app; the next time you open it, it uses the new version.
 
