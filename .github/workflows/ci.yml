@@ -46,7 +46,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - uses: ./.github/actions/comprobar-imagen
+      - id: comprobar
+        uses: ./.github/actions/comprobar-imagen
         with:
           imagen: invisible-engine:pr
       - run: npm ci
@@ -54,7 +55,8 @@ jobs:
       - name: Navegador contra el contenedor
         env:
           IMAGEN_URL: http://127.0.0.1:8080
+          CLAVE: ${{ steps.comprobar.outputs.clave }}
         run: |
           docker run --detach --rm --name engine --publish 127.0.0.1:8080:8080 invisible-engine:pr
-          SITE_URL="$IMAGEN_URL" CLAVE="$(node scripts/clave-contenido.mjs)" node scripts/esperar-despliegue.mjs
+          SITE_URL="$IMAGEN_URL" node scripts/esperar-despliegue.mjs
           node --test tests/navegador/imagen.navegador.mjs

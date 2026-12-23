@@ -31,6 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
+      actions: read
       contents: read
       packages: write
     outputs:
@@ -51,6 +52,13 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          # Repetir una ejecución antigua devolvería producción a su código.
+          ultima=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/imagen.yml/runs?branch=main" --jq '[.workflow_runs[].run_number] | max')
+          [[ $ultima =~ ^[0-9]+$ ]] || { echo "::error::No se ha podido saber cuál es la última ejecución"; exit 1; }
+          if (( ultima > GITHUB_RUN_NUMBER )); then
+            echo "::warning title=Ejecución superada::La $ultima es más reciente; esta no publica ni despliega."
+            exit 0
+          fi
           imagen="ghcr.io/${GITHUB_REPOSITORY,,}"
           version="v$(node -p 'require("./package.json").version')"
           publicar() { docker tag invisible-engine:candidata "$imagen:$1" && docker push "$imagen:$1"; }
@@ -60,7 +68,7 @@ jobs:
           # Una versión publicada no cambia: es a la que se vuelve si algo falla.
           if salida=$(docker manifest inspect "$imagen:$version" 2>&1); then
             echo "::notice::$version ya estaba publicada; se conserva"
-          elif grep -qiE 'manifest unknown|not found|no such manifest' <<< "$salida"; then
+          elif grep -qx 'manifest unknown' <<< "$salida"; then
             publicar "$version"
           else
             echo "::error::No se ha podido consultar $version: $salida"
@@ -71,6 +79,9 @@ jobs:
     needs: publicar
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
     environment:
       name: Producción
       url: ${{ vars.SITE_URL }}
@@ -87,8 +98,16 @@ jobs:
           COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
           COOLIFY_WEBHOOK_URL: ${{ secrets.COOLIFY_WEBHOOK_URL }}
           SITE_URL: ${{ vars.SITE_URL }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          # Repetir una ejecución antigua devolvería producción a su código.
+          ultima=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/imagen.yml/runs?branch=main" --jq '[.workflow_runs[].run_number] | max')
+          [[ $ultima =~ ^[0-9]+$ ]] || { echo "::error::No se ha podido saber cuál es la última ejecución"; exit 1; }
+          if (( ultima > GITHUB_RUN_NUMBER )); then
+            echo "::warning title=Ejecución superada::La $ultima es más reciente; esta no publica ni despliega."
+            exit 0
+          fi
           if [ -z "$COOLIFY_API_TOKEN$COOLIFY_WEBHOOK_URL$SITE_URL" ]; then
             echo "::notice title=Sin despliegue::La imagen está publicada. Falta configurar el entorno Producción (docs/despliegue.md)."
             exit 0
@@ -98,8 +117,10 @@ jobs:
           done
           # POST: Coolify responde 405 a un GET. Sin reintentos: repetirlo pondría
           # en cola un segundo despliegue, con otra interrupción.
-          curl -fsS --max-time 30 --output /dev/null --request POST \
-            --header "Authorization: Bearer $COOLIFY_API_TOKEN" "$COOLIFY_WEBHOOK_URL"
+          # Sin mostrar el error de curl, que incluiría la dirección de Coolify.
+          codigo=$(curl -s --proto '=https' --max-time 30 --output /dev/null --write-out '%{http_code}' --request POST \
+            --header "Authorization: Bearer $COOLIFY_API_TOKEN" "$COOLIFY_WEBHOOK_URL") || codigo="error $? de curl"
+          [[ $codigo == 2?? ]] || { echo "::error::Coolify no ha aceptado el aviso: $codigo"; exit 1; }
           echo "enviado=true" >> "$GITHUB_OUTPUT"
       - name: Comprobar la dirección pública
         if: steps.aviso.outputs.enviado == 'true'

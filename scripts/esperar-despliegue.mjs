@@ -18,9 +18,9 @@ export async function esperarDespliegue({ url, clave, limite = 300_000, pausa = 
   let ultimo = "sin respuesta";
   for (;;) {
     try {
-      const respuesta = await fetch(salud, { signal: AbortSignal.timeout(10_000), cache: "no-store" });
+      const respuesta = await fetch(salud, { signal: AbortSignal.timeout(Math.min(10_000, Math.max(1, fin - Date.now()))), cache: "no-store" });
       const texto = (await respuesta.text()).trim();
-      if (respuesta.ok && texto === esperado) return salud.href;
+      if (respuesta.ok && texto === esperado && Date.now() <= fin) return salud.href;
       ultimo = `HTTP ${respuesta.status} ${JSON.stringify(texto.slice(0, 80))}`;
     } catch (error) {
       ultimo = error.cause?.code ?? error.message;

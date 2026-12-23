@@ -6,14 +6,17 @@ inputs:
     required: true
 outputs:
   clave:
-    description: Clave de contenido que responde /healthz
+    description: Clave única de esta imagen, que responde /healthz
     value: ${{ steps.clave.outputs.clave }}
 runs:
   using: composite
   steps:
     - id: clave
       shell: bash
-      run: echo "clave=$(node scripts/clave-contenido.mjs)" >> "$GITHUB_OUTPUT"
+      # Con el número de ejecución, el contenedor anterior nunca pasa por el nuevo.
+      run: |
+        clave=$(node scripts/clave-contenido.mjs)
+        echo "clave=$clave.$GITHUB_RUN_ID.$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
     - name: Construir
       shell: bash
       env:

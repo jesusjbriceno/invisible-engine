@@ -14,6 +14,8 @@ Todo despliegue sale de `main`:
 2. **Al llegar a `main`** (`imagen.yml`) se repiten la construcción, la prueba de humo y el análisis. Si pasan, esa misma imagen se sube a GHCR.
 3. **Después** se avisa a Coolify y se espera hasta 5 minutos a que `/healthz` responda la clave de la imagen nueva.
 
+Solo publica la ejecución más reciente de `main`: repetir una antigua no devuelve producción a su código. Para eso, consulta [Volver a una versión anterior](#volver-a-una-versión-anterior).
+
 Mientras no configures el entorno `Producción`, el paso 3 se omite con un aviso. Si lo dejas a medias, falla e indica qué falta.
 
 | Etiqueta | Uso |
@@ -57,17 +59,17 @@ Mientras no configures el entorno `Producción`, el paso 3 se omite con un aviso
 En *Settings → Environments*, crea `Producción` (con acento), limita su despliegue a la rama `main` y añade:
 
 - **Variable** `SITE_URL`: la dirección pública, sin barra final.
-- **Secreto** `COOLIFY_WEBHOOK_URL`: aparece en *Webhooks*, dentro del recurso de Coolify. Es la de este recurso, no la de la web.
+- **Secreto** `COOLIFY_WEBHOOK_URL`: aparece en *Webhooks*, dentro del recurso de Coolify. Es la de este recurso, no la de la web, y debe empezar por `https://`.
 - **Secreto** `COOLIFY_API_TOKEN`: una clave de *Keys & Tokens* con permiso de despliegue.
 
 ## 4. Comprobar el despliegue
 
 ```bash
-curl -s  https://engine.example.com/healthz   # ok <clave de contenido>
+curl -s  https://engine.example.com/healthz   # ok <clave>
 curl -sI https://engine.example.com/studio/   # 200, Cache-Control: no-cache y X-Robots-Tag: noindex, nofollow
 ```
 
-`ok <clave>` identifica el contenido de la imagen que está en marcha. Después, en un navegador:
+`ok <clave>` identifica la imagen que está en marcha: su contenido y la ejecución que la publicó. Después, en un navegador:
 
 - [ ] Studio abre, guarda el borrador y lo recupera al recargar.
 - [ ] Tras una primera visita, Studio y el visor abren sin conexión.

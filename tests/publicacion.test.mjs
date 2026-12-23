@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -81,4 +81,63 @@ test("esperar-despliegue no se conforma con el contenedor anterior", async t => 
 test("esperar-despliegue falla con la última respuesta si no llega la nueva", async t => {
   const url = await servidor(t, (_, respuesta) => { respuesta.statusCode = 502; respuesta.end("mal"); });
   await assert.rejects(esperarDespliegue({ url, clave: "src-nueva", limite: 60, pausa: 20 }), /ok src-nueva.*HTTP 502 "mal"/);
+});
+
+test("esperar-despliegue no acepta una respuesta correcta fuera de plazo", async t => {
+  const url = await servidor(t, (_, respuesta) => { setTimeout(() => respuesta.end("ok src-nueva\n"), 300); });
+  await assert.rejects(esperarDespliegue({ url, clave: "src-nueva", limite: 100, pausa: 10 }), /a tiempo/);
+});
+
+// Ejecuta un paso real de imagen.yml con gh, docker y curl simulados.
+async function paso(t, nombre, env) {
+  const flujo = await leer(".github/workflows/imagen.yml");
+  const lineas = flujo.slice(flujo.indexOf("run: |\n", flujo.indexOf("name: " + nombre)) + 7).split("\n");
+  const fin = lineas.findIndex(l => l && !l.startsWith(" ".repeat(10)));
+  const dir = await mkdtemp(path.join(os.tmpdir(), "paso-"));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const simular = (orden, cuerpo) =>
+    writeFile(path.join(dir, orden), `#!/bin/bash\necho "${orden} $*" >> "$REGISTRO"\n${cuerpo}\n`, { mode: 0o755 });
+  await simular("gh", 'echo "$ULTIMA"');
+  await simular("docker", '[ "$1" != manifest ] || { echo "$MANIFIESTO"; exit 1; }');
+  await simular("curl", 'echo -n "$CODIGO"');
+  const registro = path.join(dir, "registro"), salida = path.join(dir, "salida");
+  await Promise.all([writeFile(registro, ""), writeFile(salida, "")]);
+  const r = spawnSync("bash", ["-c", lineas.slice(0, fin < 0 ? undefined : fin).join("\n")], { cwd: RAIZ, encoding: "utf8", env: {
+    PATH: dir + ":" + process.env.PATH, REGISTRO: registro, GITHUB_OUTPUT: salida, GITHUB_REPOSITORY: "Prueba/Engine",
+    GITHUB_ACTOR: "x", GITHUB_TOKEN: "x", GITHUB_SHA: "a".repeat(40), GITHUB_RUN_NUMBER: "7", ULTIMA: "7", MANIFIESTO: "manifest unknown", CODIGO: "200",
+    COOLIFY_API_TOKEN: "ficticio", COOLIFY_WEBHOOK_URL: "https://coolify.example.com/x", SITE_URL: "https://engine.example.com", ...env
+  } });
+  return { codigo: r.status, texto: r.stdout + r.stderr, ordenes: await readFile(registro, "utf8"), salida: await readFile(salida, "utf8") };
+}
+
+test("repetir una ejecución antigua no publica ni despliega", async t => {
+  for (const nombre of ["Publicar en GHCR", "Avisar a Coolify"]) {
+    const vieja = await paso(t, nombre, { ULTIMA: "8" });
+    assert.equal(vieja.codigo, 0, nombre);
+    assert.match(vieja.texto, /::warning/);
+    assert.doesNotMatch(vieja.ordenes, /push|curl/);
+    assert.equal(vieja.salida, "");
+    const sinDato = await paso(t, nombre, { ULTIMA: "null" });
+    assert.notEqual(sinDato.codigo, 0, nombre);
+    assert.doesNotMatch(sinDato.ordenes, /push|curl/);
+  }
+  assert.match((await paso(t, "Publicar en GHCR")).ordenes, /push \S+:sha-aaaaaaa\n[^]*push \S+:v\d[^]*push \S+:latest/);
+});
+
+test("solo 'manifest unknown' cuenta como versión sin publicar", async t => {
+  for (const MANIFIESTO of ["no such manifest: ghcr.io/x/y:v1", "unknown: 404 page not found", "denied: denied"]) {
+    const r = await paso(t, "Publicar en GHCR", { MANIFIESTO });
+    assert.notEqual(r.codigo, 0, MANIFIESTO);
+    assert.doesNotMatch(r.ordenes, /push \S+:(v|latest)/);
+  }
+});
+
+test("solo un 2xx de Coolify cuenta como aviso enviado", async t => {
+  assert.equal((await paso(t, "Avisar a Coolify")).salida, "enviado=true\n");
+  for (const CODIGO of ["302", "405"]) {
+    const r = await paso(t, "Avisar a Coolify", { CODIGO });
+    assert.notEqual(r.codigo, 0);
+    assert.equal(r.salida, "");
+    assert.doesNotMatch(r.texto, /ficticio|coolify\.example/);
+  }
 });
