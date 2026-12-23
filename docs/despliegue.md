@@ -14,6 +14,8 @@ Todo despliegue sale de `main`:
 2. **Al llegar a `main`** (`imagen.yml`) se repiten la construcción, la prueba de humo y el análisis. Si pasan, esa misma imagen se sube a GHCR.
 3. **Después** se avisa a Coolify y se espera hasta 5 minutos a que `/healthz` responda la clave de la imagen nueva.
 
+Si falla el paso 3, repite solo ese trabajo desde GitHub: si la imagen ya está en marcha, no se vuelve a desplegar.
+
 Solo publica la ejecución más reciente de `main`: repetir una antigua no devuelve producción a su código. Para eso, consulta [Volver a una versión anterior](#volver-a-una-versión-anterior).
 
 Mientras no configures el entorno `Producción`, el paso 3 se omite con un aviso. Si lo dejas a medias, falla e indica qué falta.
@@ -21,8 +23,8 @@ Mientras no configures el entorno `Producción`, el paso 3 se omite con un aviso
 | Etiqueta | Uso |
 | --- | --- |
 | `latest` | La última publicada; es la que sigue Coolify |
-| `v<versión>` | La versión de `package.json`; una vez publicada, no cambia |
-| `sha-<7>` | La de un commit concreto de `main` |
+| `v<versión>` | La versión de `package.json`; una vez publicada, no cambia. Para publicar cambios con versión propia, súbela antes |
+| `sha-<7>` | La de un commit concreto de `main`; tampoco cambia |
 
 ## Qué se configura y dónde
 
@@ -47,7 +49,7 @@ Mientras no configures el entorno `Producción`, el paso 3 se omite con un aviso
 
 ## 2. Coolify: el recurso
 
-1. Abre el proyecto de Universo Invisible → **New Resource** → este repositorio, rama `main`.
+1. Abre el proyecto de Universo Invisible → **New Resource** → *Public Repository* → la dirección de este repositorio, rama `main`.
 2. **Build pack**: *Docker Compose*. **Base directory**: `/`. **Docker Compose location**: `/deploy/coolify/engine.compose.yaml`.
 3. **Auto deploy: desactivado.** Despliega el flujo de GitHub, cuando la imagen ya está probada y analizada.
 4. **Domains** → servicio `engine` → `https://engine.example.com:8080`. El sufijo `:8080` indica al proxy el puerto del contenedor; la dirección pública sigue siendo la 443.
