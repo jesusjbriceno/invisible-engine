@@ -54,14 +54,15 @@ summary{cursor:pointer;color:#a2eccb;font-weight:600}
 <script src="motor.js"></script>
 <script src="exportar.js"></script>
 <script src="edicion.js"></script>
+<script src="autoguardado.js"></script>
 <script>
 const $=id=>document.getElementById(id)
 const labels=EdicionStudio.RUMBOS, letters=EdicionStudio.LETRAS
-let project=ProyectoStudio.inicial(), id=1,d=0,tour=false,dirty=false,historyStack=[],pending,origin
+let project=ProyectoStudio.inicial(), id=1,d=0,tour=false,dirty=false,historyStack=[],pending,origin,autoguardado
 const node=(key=id)=>EdicionStudio.nodo(project,key)
 const adjacent=direction=>EdicionStudio.vecino(project,id,direction)
 const connected=target=>target&&EdicionStudio.conectado(project,id,target.id)
-function checkpoint(){dirty=EdicionStudio.checkpoint(historyStack,project,id,d)}
+function checkpoint(){dirty=EdicionStudio.checkpoint(historyStack,project,id,d);autoguardado.cambio(project)}
 function mapView(){
  const xs=project.nodes.map(n=>n.x),ys=project.nodes.map(n=>n.y)
  const x=n=>48+(n.x-Math.min(...xs))*78,y=n=>48+(Math.max(...ys)-n.y)*78
@@ -224,7 +225,9 @@ $('remove').onclick=()=>{
 }
 $('undo').onclick=()=>{
  const prev=EdicionStudio.deshacer(historyStack);if(!prev)return
- project=prev.proyecto;id=prev.id;d=prev.d;dirty=true;render()
+ project=prev.proyecto;id=prev.id;d=prev.d;dirty=true
+ autoguardado.cambio(project)
+ render()
 }
 for(const field of ['title','name'])$(field).onchange=()=>{
  const value=$(field).value.trim()
@@ -306,7 +309,9 @@ $('exportar').onclick=async()=>{
 function load(p){
  if(dirty&&!confirm('¿Descartar los cambios sin guardar?'))return
  const carga=EdicionStudio.cargar(p)
- project=carga.proyecto;id=carga.id;d=carga.d;dirty=carga.dirty;historyStack=carga.historyStack;render()
+ project=carga.proyecto;id=carga.id;d=carga.d;dirty=carga.dirty;historyStack=carga.historyStack
+ autoguardado.reemplazar(project)
+ render()
 }
 $('reset').onclick=()=>load(ProyectoStudio.inicial())
 $('open').onclick=()=>{$('json').value='';$('json').click()}
@@ -319,7 +324,7 @@ $('json').onchange=async()=>{
  try{load(ProyectoStudio.leer(texto))}
  catch(error){render(error instanceof Error&&error.message?error.message:'El archivo no es un borrador válido de Studio 0.1.')}
 }
-window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=true}}
+window.onbeforeunload=e=>{if(dirty&&autoguardado.debeAvisarAlCerrar()||autoguardado.sustituyendo()){e.preventDefault();e.returnValue=true}}
 const miniaturas = new Map()
 function filtrar(){
  const texto = $('search').value.toLowerCase()
@@ -353,5 +358,20 @@ $('library').onchange = () => {
  }
  filtrar()
 }
+function restaurarAutoguardado(p){
+ const carga=EdicionStudio.cargar(p)
+ project=carga.proyecto;id=carga.id;d=carga.d;dirty=true;historyStack=carga.historyStack;render()
+}
+function estadoAutoguardado(estado){
+ if(estado.clave==='guardado'&&$('status').textContent)return
+ $('status').classList.toggle('warning',estado.aviso)
+ $('status').textContent=estado.mensaje
+}
 render()
+autoguardado=AutoguardadoStudio.crear({alEstado:estadoAutoguardado,alRestaurar:restaurarAutoguardado})
+// Sin ediciones hasta recuperar el borrador; el plazo evita que un almacén atascado deje Studio inutilizable.
+const permitirEdicion=()=>{document.body.inert=false}
+document.body.inert=true
+setTimeout(permitirEdicion,10000)
+autoguardado.iniciar().finally(permitirEdicion)
 </script></html>

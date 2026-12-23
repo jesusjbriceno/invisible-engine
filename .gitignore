@@ -13,6 +13,11 @@ __pycache__/
 *.jpg
 *.jpeg
 *.png
+# Iconos de la PWA: son fuentes versionadas, no capturas
+!pwa/icono-180.png
+!pwa/icono-192.png
+!pwa/icono-512.png
+!pwa/icono-512-adaptable.png
 *.webp
 *.avif
 laboratorio/05-fotos/recorrido-fotografico.html

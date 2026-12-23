@@ -9,6 +9,7 @@ const MODULOS = [
   { fuente: "studio/proyecto", salida: "studio/proyecto", modo: "clasico" },
   { fuente: "studio/edicion", salida: "studio/edicion", modo: "clasico" },
   { fuente: "studio/exportar", salida: "studio/exportar", modo: "clasico" },
+  { fuente: "studio/autoguardado", salida: "studio/autoguardado", modo: "clasico" },
   { fuente: "motor", salida: "studio/motor", modo: "adaptador" }
 ];
 

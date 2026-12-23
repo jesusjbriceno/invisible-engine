@@ -3,13 +3,14 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
-import { mkdtemp, mkdir, writeFile, symlink, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, symlink, rm, readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { crearServidor, resolverConfiguracion } from "../servir-visor.mjs";
 
 const SCRIPT_STUDIO = '\nconsole.log("studio")\n';
-const CSP_BASE = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
+const CSP_BASE = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
 const CABECERAS_SEGURIDAD = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "no-referrer",
@@ -221,4 +222,18 @@ test("Al arrancar conserva el aviso «Visor HTTP activo en el puerto» con el pu
   });
   const [, puerto] = linea.match(/^Visor HTTP activo en el puerto (\d+)$/) ?? [];
   assert.ok(Number(puerto) > 0, linea);
+});
+
+test("Las páginas fuente se sirven sin manifiesto, registro ni service worker", async t => {
+  const root = fileURLToPath(new URL("../visor/", import.meta.url));
+  const server = await conServidor(t, root);
+  for (const ruta of ["/", "/studio/index.html"]) {
+    const res = await pedir(server, ruta);
+    assert.equal(res.status, 200, ruta);
+    assert.doesNotMatch(res.body, /rel="manifest"|serviceWorker|registro\.js|sw\.js/, ruta);
+  }
+  for (const archivo of ["index.html", "studio/index.html"]) {
+    const html = await readFile(new URL("../visor/" + archivo, import.meta.url), "utf8");
+    assert.doesNotMatch(html, /manifest\.webmanifest|registro\.js|serviceWorker|sw\.js/, archivo);
+  }
 });

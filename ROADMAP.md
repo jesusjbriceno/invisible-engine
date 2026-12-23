@@ -13,7 +13,7 @@ Revisión del 22 de diciembre de 2026. Los números identifican áreas de trabaj
 | 06 · Desarrollo del motor | TypeScript con JavaScript generado, [pruebas](tests) y [CI](.github/workflows/ci.yml). SDK pendiente. | Probar una API mínima desde una página externa que cargue un escenario, envíe acciones y lea la pose. |
 | 07 · Generación de recursos | Fotos horizontales y [preparación de pilotos](scripts/preparar-pilotos.mjs). | Documentar captura, ángulos muertos y oclusiones. Generar un recorrido a partir de un archivo de Blender, sin IA, y comprobarlo en el visor. Detalle en [Captura desde Blender](#captura-desde-blender). |
 | 08 · Invisible Engine Studio | [Editor](visor/studio/index.html), borradores, diagnóstico y [exportación v1](visor/studio/exportar.js) con imágenes incluidas. | Permitir ajustar distancias. Ofrecer dos [modalidades de exportación](#modalidades-de-exportación): portable y producción. Recorrer escenas de Blender y elegir capturas. |
-| 09 · Integraciones y publicación | README bilingüe, contribución y registro de cambios. [Licencia](README.md#licencia) Apache 2.0. Versiones [0.1.0 y 0.2.0](CHANGELOG.md); la segunda publica Studio y el visor online. | Validar un consumidor independiente, completar seguridad y conducta. |
+| 09 · Integraciones y publicación | README bilingüe, contribución y registro de cambios. [Licencia](README.md#licencia) Apache 2.0. Versiones [0.1.0 a 0.3.0](CHANGELOG.md), con Studio y el visor online e instalables. | Validar un consumidor independiente, completar seguridad y conducta. |
 
 ## Orden recomendado
 
@@ -26,7 +26,7 @@ Las próximas entregas, cada una con su propia PR a `develop`:
 1. Captura automática desde Blender por línea de comandos. Hecha.
 2. Controlador del visor sin DOM, caché de imágenes limitada y pruebas de navegador. Hecha.
 3. [Publicar el visor y Studio online](#studio-online). Hecho en la versión 0.2.0.
-4. Convertir Studio en una aplicación web instalable (PWA) con guardado automático del borrador.
+4. Convertir Studio en una aplicación web instalable (PWA). Hecha: instalable, utilizable sin conexión y con actualizaciones al cerrar todas las pestañas.
 5. Permitir que Studio abra escenarios v1, incluidas las capturas de Blender.
 6. Complemento de Blender: primero la captura automática y después el recorrido manual.
 
@@ -52,7 +52,8 @@ Límites iniciales: una sola planta, movimientos en los cuatro rumbos cardinales
 Studio y el visor son páginas estáticas: se pueden usar desde una dirección web, sin instalar nada ni depender del sistema operativo. Las fotos se procesan en el navegador y no se envían a ningún servidor.
 
 1. **Publicación** en GitHub Pages, desde `main`, con una política de seguridad equivalente a la del servidor local.
-2. **PWA.** Instalable y utilizable sin conexión. Guarda el borrador en el dispositivo para no perderlo al cerrar la pestaña.
+2. **Guardado automático.** Hecho. Studio guarda el borrador en el dispositivo para no perderlo al cerrar la pestaña.
+3. **PWA.** Hecha: Studio y el visor se instalan como aplicación web y funcionan sin conexión tras la primera visita. Las actualizaciones esperan a que se cierren todas las pestañas.
 
 Studio debe seguir abriéndose como archivo local. El servidor y el comando de captura se mantienen para desarrollo y para quien prefiera la línea de comandos.
 

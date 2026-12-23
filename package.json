@@ -1,6 +1,6 @@
 {
   "name": "invisible-engine",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "license": "Apache-2.0",
   "type": "module",
@@ -13,11 +13,11 @@
     "capturar": "node scripts/capturar-blender.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --test",
-    "test:navegador": "node --test tests/navegador/visor.navegador.mjs tests/navegador/web.navegador.mjs",
+    "test:navegador": "node --test tests/navegador/visor.navegador.mjs tests/navegador/studio.navegador.mjs tests/navegador/web.navegador.mjs",
     "check": "node visor/compilar.mjs --check && npm run build && npm run typecheck && npm test"
   },
   "devDependencies": {
-    "playwright-core": "^1.64.0",
-    "typescript": "^5.9.3"
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2"
   }
 }

@@ -264,7 +264,7 @@ test("Guardar y reabrir conserva todos los datos y extensiones del borrador", ()
 
 test("Studio carga proyecto.js antes del resto de scripts clásicos", () => {
   const studio = cargarStudio();
-  assert.deepEqual(studio.srcs, ["proyecto.js", "motor.js", "exportar.js", "edicion.js"]);
+  assert.deepEqual(studio.srcs, ["proyecto.js", "motor.js", "exportar.js", "edicion.js", "autoguardado.js"]);
 });
 
 test("Abrir un fichero mal formado no reemplaza el proyecto activo ni pierde cambios sin guardar", async () => {
