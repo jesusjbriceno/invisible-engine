@@ -4,7 +4,7 @@
 //   SITE_URL=https://engine.example.com CLAVE=src-… node scripts/esperar-despliegue.mjs
 //
 // No basta con que responda: el contenedor anterior también lo hace. Solo vale
-// que /healthz devuelva exactamente `ok <CLAVE>`.
+// que /healthz devuelva exactamente `ok <CLAVE>`. LIMITE son los milisegundos de espera.
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -28,18 +28,20 @@ export async function esperarDespliegue({ url, clave, limite = 300_000, pausa = 
       const cortado = error.name === "TimeoutError" && resto < 10_000;
       if (!cortado || ultimo === "sin respuesta") ultimo = error.cause?.code ?? error.message;
     }
-    if (Date.now() + pausa > fin) {
+    // Cerca del final, pausas cada vez más cortas para apurar el plazo.
+    const queda = fin - Date.now();
+    if (queda < 50) {
       throw new Error(`${salud.href} no ha respondido '${esperado}' a tiempo. Última respuesta: ${ultimo}`);
     }
-    await dormir(pausa);
+    await dormir(Math.min(pausa, queda / 2));
   }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { SITE_URL: url, CLAVE: clave } = process.env;
+  const { SITE_URL: url, CLAVE: clave, LIMITE: limite } = process.env;
   try {
     if (!url || !clave) throw new Error("Faltan SITE_URL o CLAVE");
-    console.log(`${await esperarDespliegue({ url, clave })} sirve ya ${clave}`);
+    console.log(`${await esperarDespliegue({ url, clave, limite: limite ? Number(limite) : undefined })} sirve ya ${clave}`);
   } catch (error) {
     console.error(`FALLO: ${error.message}`);
     process.exitCode = 1;
