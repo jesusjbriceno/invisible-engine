@@ -79,14 +79,23 @@ test("esperar-despliegue no se conforma con el contenedor anterior", async t => 
 });
 
 test("esperar-despliegue falla con la última respuesta si no llega la nueva", async t => {
-  const url = await servidor(t, (_, respuesta) => { respuesta.statusCode = 502; respuesta.end("mal"); });
-  await assert.rejects(esperarDespliegue({ url, clave: "src-nueva", limite: 60, pausa: 20 }), /ok src-nueva.*HTTP 502 "mal"/);
+  // Desde la segunda petición no contesta: el corte por plazo no debe tapar el 502.
+  let peticiones = 0;
+  const url = await servidor(t, (_, respuesta) => {
+    if (++peticiones > 1) return;
+    respuesta.statusCode = 502;
+    respuesta.end("mal");
+  });
+  await assert.rejects(esperarDespliegue({ url, clave: "src-nueva", limite: 500, pausa: 20 }), /ok src-nueva.*HTTP 502 "mal"/);
 });
 
 test("esperar-despliegue no acepta una respuesta correcta fuera de plazo", async t => {
   const url = await servidor(t, (_, respuesta) => { setTimeout(() => respuesta.end("ok src-nueva\n"), 300); });
   await assert.rejects(esperarDespliegue({ url, clave: "src-nueva", limite: 100, pausa: 10 }), /a tiempo/);
 });
+
+// Lo que responde GHCR por una etiqueta que no existe.
+const SIN_PUBLICAR = '{"errors":[{"code":"MANIFEST_UNKNOWN","message":"manifest unknown"}]}\n404';
 
 // Ejecuta un paso real de imagen.yml con gh, docker y curl simulados.
 async function paso(t, nombre, env) {
@@ -98,13 +107,13 @@ async function paso(t, nombre, env) {
   const simular = (orden, cuerpo) =>
     writeFile(path.join(dir, orden), `#!/bin/bash\necho "${orden} $*" >> "$REGISTRO"\n${cuerpo}\n`, { mode: 0o755 });
   await simular("gh", 'echo "$ULTIMA"');
-  await simular("docker", '[ "$1" != manifest ] || { echo "$MANIFIESTO"; exit 1; }');
-  await simular("curl", 'echo -n "$CODIGO"');
+  await simular("docker", "");
+  await simular("curl", 'case "$*" in *ghcr.io/token*) echo "$PASE" ;; *ghcr.io/v2*) echo -n "$MANIFIESTO" ;; *) echo -n "$CODIGO" ;; esac');
   const registro = path.join(dir, "registro"), salida = path.join(dir, "salida");
   await Promise.all([writeFile(registro, ""), writeFile(salida, "")]);
   const r = spawnSync("bash", ["-c", lineas.slice(0, fin < 0 ? undefined : fin).join("\n")], { cwd: RAIZ, encoding: "utf8", env: {
     PATH: dir + ":" + process.env.PATH, REGISTRO: registro, GITHUB_OUTPUT: salida, GITHUB_REPOSITORY: "Prueba/Engine",
-    GITHUB_ACTOR: "x", GITHUB_TOKEN: "x", GITHUB_SHA: "a".repeat(40), GITHUB_RUN_NUMBER: "7", ULTIMA: "7", MANIFIESTO: "manifest unknown", CODIGO: "200",
+    GITHUB_ACTOR: "x", GITHUB_TOKEN: "x", GITHUB_SHA: "a".repeat(40), GITHUB_RUN_NUMBER: "7", ULTIMA: "7", PASE: '{"token":"pase"}', MANIFIESTO: SIN_PUBLICAR, CODIGO: "200",
     COOLIFY_API_TOKEN: "ficticio", COOLIFY_WEBHOOK_URL: "https://coolify.example.com/x", SITE_URL: "https://engine.example.com", ...env
   } });
   return { codigo: r.status, texto: r.stdout + r.stderr, ordenes: await readFile(registro, "utf8"), salida: await readFile(salida, "utf8") };
@@ -124,10 +133,15 @@ test("repetir una ejecución antigua no publica ni despliega", async t => {
   assert.match((await paso(t, "Publicar en GHCR")).ordenes, /push \S+:sha-aaaaaaa\n[^]*push \S+:v\d[^]*push \S+:latest/);
 });
 
-test("solo 'manifest unknown' cuenta como versión sin publicar", async t => {
-  for (const MANIFIESTO of ["no such manifest: ghcr.io/x/y:v1", "unknown: 404 page not found", "denied: denied"]) {
-    const r = await paso(t, "Publicar en GHCR", { MANIFIESTO });
-    assert.notEqual(r.codigo, 0, MANIFIESTO);
+test("una versión publicada se conserva y una respuesta dudosa detiene la publicación", async t => {
+  const publicada = await paso(t, "Publicar en GHCR", { MANIFIESTO: '{"schemaVersion":2}\n200' });
+  assert.equal(publicada.codigo, 0);
+  assert.doesNotMatch(publicada.ordenes, /push \S+:v/);
+  assert.match(publicada.ordenes, /push \S+:latest/);
+  for (const env of [{ MANIFIESTO: "404 page not found\n404" }, { MANIFIESTO: '{"errors":[{"code":"DENIED"}]}\n403' },
+    { MANIFIESTO: "\n000" }, { MANIFIESTO: "mal\n502" }, { PASE: "{}" }]) {
+    const r = await paso(t, "Publicar en GHCR", env);
+    assert.notEqual(r.codigo, 0, JSON.stringify(env));
     assert.doesNotMatch(r.ordenes, /push \S+:(v|latest)/);
   }
 });

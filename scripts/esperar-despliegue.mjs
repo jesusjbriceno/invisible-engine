@@ -17,13 +17,16 @@ export async function esperarDespliegue({ url, clave, limite = 300_000, pausa = 
   const fin = Date.now() + limite;
   let ultimo = "sin respuesta";
   for (;;) {
+    const resto = Math.max(1, fin - Date.now());
     try {
-      const respuesta = await fetch(salud, { signal: AbortSignal.timeout(Math.min(10_000, Math.max(1, fin - Date.now()))), cache: "no-store" });
+      const respuesta = await fetch(salud, { signal: AbortSignal.timeout(Math.min(10_000, resto)), cache: "no-store" });
       const texto = (await respuesta.text()).trim();
       if (respuesta.ok && texto === esperado && Date.now() <= fin) return salud.href;
       ultimo = `HTTP ${respuesta.status} ${JSON.stringify(texto.slice(0, 80))}`;
     } catch (error) {
-      ultimo = error.cause?.code ?? error.message;
+      // Si lo corta el plazo, dice más la respuesta anterior.
+      const cortado = error.name === "TimeoutError" && resto < 10_000;
+      if (!cortado || ultimo === "sin respuesta") ultimo = error.cause?.code ?? error.message;
     }
     if (Date.now() + pausa > fin) {
       throw new Error(`${salud.href} no ha respondido '${esperado}' a tiempo. Última respuesta: ${ultimo}`);

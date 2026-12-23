@@ -66,14 +66,18 @@ jobs:
           trap 'docker logout ghcr.io' EXIT
           publicar "sha-${GITHUB_SHA::7}"
           # Una versión publicada no cambia: es a la que se vuelve si algo falla.
-          if salida=$(docker manifest inspect "$imagen:$version" 2>&1); then
-            echo "::notice::$version ya estaba publicada; se conserva"
-          elif grep -qx 'manifest unknown' <<< "$salida"; then
-            publicar "$version"
-          else
-            echo "::error::No se ha podido consultar $version: $salida"
-            exit 1
-          fi
+          # Se pregunta a la API porque el texto de Docker depende del registro.
+          repo=${imagen#ghcr.io/}
+          pase=$(curl -fsS --max-time 30 --user "$GITHUB_ACTOR:$GITHUB_TOKEN" \
+            "https://ghcr.io/token?service=ghcr.io&scope=repository:$repo:pull" | jq -er .token)
+          respuesta=$(curl -s --max-time 30 --write-out '\n%{http_code}' --header "Authorization: Bearer $pase" \
+            --header 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
+            "https://ghcr.io/v2/$repo/manifests/$version") || respuesta="error $? de curl"
+          case "$respuesta" in
+            *$'\n200') echo "::notice::$version ya estaba publicada; se conserva" ;;
+            *MANIFEST_UNKNOWN*$'\n404') publicar "$version" ;;
+            *) echo "::error::No se ha podido consultar $version: ${respuesta##*$'\n'}"; exit 1 ;;
+          esac
           publicar latest
   desplegar:
     needs: publicar
