@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import vm from "node:vm";
@@ -37,6 +37,14 @@ test("solo admite el origen de una dirección https", async t => {
   for (const mala of ["", "engine.example.com", "http://engine.example.com", "https://engine.example.com/ruta", "https://engine.example.com/?a=1", "https://u:c@engine.example.com", "javascript:alert(1)"]) {
     await assert.rejects(construir(t, mala), /https/, mala);
   }
+  // Una dirección equivocada no borra la web ya construida; una correcta la sustituye entera.
+  const destino = await mkdtemp(path.join(os.tmpdir(), "redireccion-"));
+  t.after(() => rm(destino, { recursive: true, force: true }));
+  await writeFile(path.join(destino, "visor.js"), "");
+  await assert.rejects(construirRedireccion({ destino, direccion: "engine.example.com" }), /https/);
+  assert.deepEqual(await readdir(destino), ["visor.js"]);
+  await construirRedireccion({ destino, direccion: "https://engine.example.com" });
+  assert.ok(!(await readdir(destino)).includes("visor.js"));
   const orden = spawnSync(process.execPath, ["scripts/construir-redireccion.mjs"], { cwd: RAIZ, encoding: "utf8" });
   assert.equal(orden.status, 1);
 });

@@ -38,6 +38,7 @@ export async function construirRedireccion({ destino, direccion }) {
   if (url?.protocol !== "https:" || url.href !== url.origin + "/") {
     throw new Error("La dirección nueva debe ser como https://engine.example.com, sin ruta ni parámetros");
   }
+  await rm(destino, { recursive: true, force: true });
   await mkdir(path.join(destino, "studio"), { recursive: true });
   await writeFile(path.join(destino, "index.html"), pagina(url.href));
   await writeFile(path.join(destino, "studio", "index.html"), pagina(url.href + "studio/"));
@@ -47,7 +48,6 @@ export async function construirRedireccion({ destino, direccion }) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const destino = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "_site");
-  await rm(destino, { recursive: true, force: true });
   await construirRedireccion({ destino, direccion: process.argv[2] });
   console.log("Redirección preparada en", destino);
 }
