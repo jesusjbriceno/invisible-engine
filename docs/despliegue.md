@@ -97,6 +97,12 @@ El navegador guarda los borradores y las aplicaciones instaladas **por direcció
 1. En la dirección antigua, pulsa **Guardar proyecto** para descargar el borrador.
 2. En la nueva, usa **Abrir** para recuperarlo e instala la aplicación de nuevo.
 
+### Redirigir GitHub Pages
+
+En *Settings → Secrets and variables → Actions → Variables* del repositorio, crea `PAGES_REDIRECT_URL` con la dirección nueva, por ejemplo `https://engine.example.com`, sin ruta. Desde el siguiente despliegue de `main` (o al lanzar a mano el flujo *Web*), GitHub Pages solo redirige. Los borradores que queden en la dirección antigua dejan de estar a mano.
+
+Para volver a publicar allí la web completa, borra la variable y lanza el flujo.
+
 ## Problemas frecuentes
 
 | Síntoma | Causa probable |

@@ -188,6 +188,7 @@ export const INGLES: Record<string, string> = {
 
   // Visor
   "Abrir escenario": "Open scenario",
+  "Crear con Studio": "Create with Studio",
   "Vista del escenario": "Scenario view",
   "Plano del escenario": "Scenario map",
   "Cargando…": "Loading…",
@@ -311,11 +312,16 @@ export function traducir(mensaje: string): string {
   return mensaje;
 }
 
-/** `?idioma=` manda en esa visita; después, la última elección y, si no la hay, el navegador. */
-export function elegirIdioma(busqueda: string, guardado: string | null, navegador: string | undefined): Codigo {
+// En la primera visita, un dominio .es se abre en español y uno .com, en inglés.
+const IDIOMA_DEL_DOMINIO: [string, Codigo][] = [[".es", "es"], [".com", "en"]];
+
+/** `?idioma=` manda en esa visita; después, la última elección, el dominio y, si no decide, el navegador. */
+export function elegirIdioma(busqueda: string, guardado: string | null, dominio: string, navegador: string | undefined): Codigo {
   const pedido = new URLSearchParams(busqueda).get("idioma");
   if (esCodigo(pedido)) return pedido;
   if (esCodigo(guardado)) return guardado;
+  const delDominio = IDIOMA_DEL_DOMINIO.find(([final]) => dominio.endsWith(final));
+  if (delDominio) return delDominio[1];
   if (!navegador) return "es";
   return PREFIEREN_ESPANOL.has(navegador.toLowerCase().split("-")[0]) ? "es" : "en";
 }
@@ -372,5 +378,5 @@ export function iniciarIdioma(boton: HTMLElement, alCambiar: () => void): void {
     aplicar(nuevo);
     alCambiar();
   };
-  aplicar(elegirIdioma(location.search, leerGuardado(), navigator.language));
+  aplicar(elegirIdioma(location.search, leerGuardado(), location.hostname, navigator.language));
 }
