@@ -52,9 +52,10 @@ Mientras no configures el entorno `Production`, el paso 3 se omite con un aviso.
 1. Abre el proyecto de Universo Invisible → **New Resource** → *Public Repository* → la dirección de este repositorio, rama `main`.
 2. **Build pack**: *Docker Compose*. **Base directory**: `/`. **Docker Compose location**: `/deploy/coolify/engine.compose.yaml`.
 3. **Auto deploy: desactivado.** Despliega el flujo de GitHub, cuando la imagen ya está probada y analizada.
-4. **Domains** → servicio `engine` → `https://engine.example.com:8080`. El sufijo `:8080` indica al proxy el puerto del contenedor; la dirección pública sigue siendo la 443.
-5. **Variables**: `ENGINE_IMAGE_TAG` = `latest` y `SITE_INDEXABLE` = `false`.
-6. El paquete de GHCR nace privado. Mientras lo sea, el servidor necesita la credencial de lectura que ya usa la web (*Registries* → GHCR). Si lo haces público, no hace falta ninguna.
+4. Pulsa **Load Compose** si *Domains* no muestra el servicio `engine`: Coolify lo conoce al leer el archivo.
+5. **Domains** → servicio `engine`. `SERVICE_URL_ENGINE_8080`, en el Compose, hace que Coolify proponga un dominio propio: sustitúyelo por `https://engine.example.com:8080`. El sufijo `:8080` indica al proxy el puerto del contenedor; la dirección pública sigue siendo la 443.
+6. **Variables**: `ENGINE_IMAGE_TAG` = `latest` y `SITE_INDEXABLE` = `false`.
+7. El paquete de GHCR nace privado. Mientras lo sea, el servidor necesita la credencial de lectura que ya usa la web (*Registries* → GHCR). Si lo haces público, no hace falta ninguna.
 
 ## 3. GitHub: el entorno
 
