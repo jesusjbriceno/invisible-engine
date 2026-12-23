@@ -1,0 +1,109 @@
+name: Imagen
+# Publica en GHCR la misma imagen que se prueba y analiza aquí, y avisa a Coolify.
+# Guía: docs/despliegue.md
+on:
+  push:
+    branches: [main]
+    # Las entradas de la imagen (scripts/clave-contenido.mjs) y lo que la despliega.
+    paths:
+      - .dockerignore
+      - Dockerfile
+      - LICENSE
+      - NOTICE
+      - deploy/**
+      - package-lock.json
+      - package.json
+      - pwa/**
+      - scripts/**
+      - servir-visor.mjs
+      - visor/**
+      - .github/actions/comprobar-imagen/**
+      - .github/workflows/imagen.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: imagen
+  cancel-in-progress: false
+jobs:
+  publicar:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      clave: ${{ steps.comprobar.outputs.clave }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - id: comprobar
+        uses: ./.github/actions/comprobar-imagen
+        with:
+          imagen: invisible-engine:candidata
+      - name: Publicar en GHCR
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          imagen="ghcr.io/${GITHUB_REPOSITORY,,}"
+          version="v$(node -p 'require("./package.json").version')"
+          publicar() { docker tag invisible-engine:candidata "$imagen:$1" && docker push "$imagen:$1"; }
+          echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          publicar "sha-${GITHUB_SHA::7}"
+          # Una versión publicada no cambia: es a la que se vuelve si algo falla.
+          if salida=$(docker manifest inspect "$imagen:$version" 2>&1); then
+            echo "::notice::$version ya estaba publicada; se conserva"
+          elif grep -qiE 'manifest unknown|not found|no such manifest' <<< "$salida"; then
+            publicar "$version"
+          else
+            echo "::error::No se ha podido consultar $version: $salida"
+            exit 1
+          fi
+          publicar latest
+  desplegar:
+    needs: publicar
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: Producción
+      url: ${{ vars.SITE_URL }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+      - id: aviso
+        name: Avisar a Coolify
+        env:
+          COOLIFY_API_TOKEN: ${{ secrets.COOLIFY_API_TOKEN }}
+          COOLIFY_WEBHOOK_URL: ${{ secrets.COOLIFY_WEBHOOK_URL }}
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$COOLIFY_API_TOKEN$COOLIFY_WEBHOOK_URL$SITE_URL" ]; then
+            echo "::notice title=Sin despliegue::La imagen está publicada. Falta configurar el entorno Producción (docs/despliegue.md)."
+            exit 0
+          fi
+          for nombre in COOLIFY_API_TOKEN COOLIFY_WEBHOOK_URL SITE_URL; do
+            if [ -z "${!nombre}" ]; then echo "::error::Falta $nombre en el entorno Producción"; exit 1; fi
+          done
+          # POST: Coolify responde 405 a un GET. Sin reintentos: repetirlo pondría
+          # en cola un segundo despliegue, con otra interrupción.
+          curl -fsS --max-time 30 --output /dev/null --request POST \
+            --header "Authorization: Bearer $COOLIFY_API_TOKEN" "$COOLIFY_WEBHOOK_URL"
+          echo "enviado=true" >> "$GITHUB_OUTPUT"
+      - name: Comprobar la dirección pública
+        if: steps.aviso.outputs.enviado == 'true'
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+          CLAVE: ${{ needs.publicar.outputs.clave }}
+        run: node scripts/esperar-despliegue.mjs

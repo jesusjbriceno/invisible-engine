@@ -1,6 +1,6 @@
 # Invisible Engine
 
-[English](README.en.md) · [Diseño y laboratorio](docs/laboratorio.md) · [Captura desde Blender](docs/captura-blender.md) · [Contribuir](CONTRIBUTING.md)
+[English](README.en.md) · [Diseño y laboratorio](docs/laboratorio.md) · [Captura desde Blender](docs/captura-blender.md) · [Despliegue](docs/despliegue.md) · [Contribuir](CONTRIBUTING.md)
 
 Motor web experimental para visitar espacios con fotografías o renders. Cada posición conserva un rumbo. El grafo decide qué pasos están permitidos y el visor confirma el movimiento cuando termina la transición.
 

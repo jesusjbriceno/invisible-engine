@@ -5,6 +5,7 @@
 - Studio y el visor adoptan la identidad visual de Universo Invisible (dirección C, «Mesa de trabajo»): paleta amarilla, azul tinta y celeste y blanca; fuentes DM Sans y Space Grotesk autoalojadas con sus licencias, precargadas sin conexión y servidas con su tipo MIME; icono Umbral en tinta; y manifiesto con colores coherentes. La política de seguridad incluye `font-src 'self'`.
 - Studio organiza la edición en pestañas accesibles Posición, Imágenes y Pendientes. El banco de imágenes y la guía de captura pasan a Imágenes; las vistas parciales y la lista de pendientes, a Pendientes. El aviso de foto vertical o cuadrada abre la guía en su pestaña y en móvil las acciones del proyecto se agrupan en el menú Proyecto. Se corrige el espacio visible entre el título y el banco de imágenes, entre la ayuda y el encabezado de pendientes y entre este y sus botones.
 - El visor aplica la misma identidad visual, con el minimapa fuera de la foto en móvil y la escena 16/9 intacta para no desplazar las cartelas. Los diálogos, estados vacíos, avisos y errores se estilan con el mismo sistema, con contraste AA, foco visible, objetivos de 44 px y respeto a prefers-reduced-motion sin alterar la transición de giro.
+- Studio y el visor se pueden desplegar como imagen de nginx sin root, con `/healthz`, cabeceras de seguridad e indexación desactivada por defecto. GitHub Actions la prueba, la analiza con Trivy, la publica en GHCR desde `main` y avisa a Coolify. La guía está en `docs/despliegue.md`.
 
 ## 0.3.0 - 2026-12-23
 

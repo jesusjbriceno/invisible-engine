@@ -1,0 +1,41 @@
+name: Comprobar imagen
+description: Construye la imagen, ejecuta la prueba de humo y la analiza con Trivy
+inputs:
+  imagen:
+    description: Nombre y etiqueta local de la imagen
+    required: true
+outputs:
+  clave:
+    description: Clave de contenido que responde /healthz
+    value: ${{ steps.clave.outputs.clave }}
+runs:
+  using: composite
+  steps:
+    - id: clave
+      shell: bash
+      run: echo "clave=$(node scripts/clave-contenido.mjs)" >> "$GITHUB_OUTPUT"
+    - name: Construir
+      shell: bash
+      env:
+        IMAGEN: ${{ inputs.imagen }}
+        CLAVE: ${{ steps.clave.outputs.clave }}
+      run: |
+        docker build --tag "$IMAGEN" --build-arg "SOURCE_KEY=$CLAVE" \
+          --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+          --label "org.opencontainers.image.revision=$GITHUB_SHA" .
+    - name: Prueba de humo
+      shell: bash
+      env:
+        IMAGEN: ${{ inputs.imagen }}
+      run: node scripts/probar-imagen.mjs "$IMAGEN"
+    # Mismo criterio que la web: falla solo si hay una corrección disponible.
+    - name: Trivy
+      uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+      with:
+        version: v0.70.0
+        scan-type: image
+        image-ref: ${{ inputs.imagen }}
+        severity: HIGH,CRITICAL
+        vuln-type: os,library
+        ignore-unfixed: true
+        exit-code: '1'
