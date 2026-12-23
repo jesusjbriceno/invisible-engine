@@ -18,7 +18,7 @@ Si falla el paso 3, repite solo ese trabajo desde GitHub: si la imagen ya está 
 
 Solo publica la ejecución más reciente de `main`: repetir una antigua no devuelve producción a su código. Para eso, consulta [Volver a una versión anterior](#volver-a-una-versión-anterior).
 
-Mientras no configures el entorno `Producción`, el paso 3 se omite con un aviso. Si lo dejas a medias, falla e indica qué falta.
+Mientras no configures el entorno `Production`, el paso 3 se omite con un aviso. Si lo dejas a medias, falla e indica qué falta.
 
 | Etiqueta | Uso |
 | --- | --- |
@@ -33,9 +33,9 @@ Mientras no configures el entorno `Producción`, el paso 3 se omite con un aviso
 | Dominio | Coolify → *Domains*, y Cloudflare → *DNS* | `engine.example.com` |
 | `ENGINE_IMAGE_TAG` | Coolify → variables del recurso | `latest` |
 | `SITE_INDEXABLE` | Coolify → variables del recurso | `false` |
-| `SITE_URL` | GitHub → entorno `Producción`, **variable** | `https://engine.example.com` |
-| `COOLIFY_WEBHOOK_URL` | GitHub → entorno `Producción`, **secreto** | ver [`.env.example`](../.env.example) |
-| `COOLIFY_API_TOKEN` | GitHub → entorno `Producción`, **secreto** | ver [`.env.example`](../.env.example) |
+| `SITE_URL` | GitHub → entorno `Production`, **variable** | `https://engine.example.com` |
+| `COOLIFY_WEBHOOK_URL` | GitHub → entorno `Production`, **secreto** | ver [`.env.example`](../.env.example) |
+| `COOLIFY_API_TOKEN` | GitHub → entorno `Production`, **secreto** | ver [`.env.example`](../.env.example) |
 
 `.env.example` reúne los nombres con datos de ejemplo. Git ignora cualquier otro archivo `.env*`; no guardes valores reales en el repositorio.
 
@@ -52,13 +52,14 @@ Mientras no configures el entorno `Producción`, el paso 3 se omite con un aviso
 1. Abre el proyecto de Universo Invisible → **New Resource** → *Public Repository* → la dirección de este repositorio, rama `main`.
 2. **Build pack**: *Docker Compose*. **Base directory**: `/`. **Docker Compose location**: `/deploy/coolify/engine.compose.yaml`.
 3. **Auto deploy: desactivado.** Despliega el flujo de GitHub, cuando la imagen ya está probada y analizada.
-4. **Domains** → servicio `engine` → `https://engine.example.com:8080`. El sufijo `:8080` indica al proxy el puerto del contenedor; la dirección pública sigue siendo la 443.
-5. **Variables**: `ENGINE_IMAGE_TAG` = `latest` y `SITE_INDEXABLE` = `false`.
-6. El paquete de GHCR nace privado. Mientras lo sea, el servidor necesita la credencial de lectura que ya usa la web (*Registries* → GHCR). Si lo haces público, no hace falta ninguna.
+4. Pulsa **Load Compose** si *Domains* no muestra el servicio `engine`: Coolify lo conoce al leer el archivo.
+5. **Domains** → servicio `engine`. `SERVICE_URL_ENGINE_8080`, en el Compose, hace que Coolify proponga un dominio propio: sustitúyelo por `https://engine.example.com:8080`. El sufijo `:8080` indica al proxy el puerto del contenedor; la dirección pública sigue siendo la 443.
+6. **Variables**: `ENGINE_IMAGE_TAG` = `latest` y `SITE_INDEXABLE` = `false`.
+7. El paquete de GHCR nace privado. Mientras lo sea, el servidor necesita la credencial de lectura que ya usa la web (*Registries* → GHCR). Si lo haces público, no hace falta ninguna.
 
 ## 3. GitHub: el entorno
 
-En *Settings → Environments*, crea `Producción` (con acento), limita su despliegue a la rama `main` y añade:
+En *Settings → Environments*, crea `Production`. En *Deployment branches and tags* elige *Selected branches and tags* y añade `main`: con *Protected branches only* y sin ramas protegidas, podría desplegar cualquiera. Después añade:
 
 - **Variable** `SITE_URL`: la dirección pública, sin barra final.
 - **Secreto** `COOLIFY_WEBHOOK_URL`: aparece en *Webhooks*, dentro del recurso de Coolify. Es la de este recurso, no la de la web, y debe empezar por `https://`.

@@ -89,7 +89,7 @@ jobs:
       contents: read
       packages: read
     environment:
-      name: Producción
+      name: Production
       url: ${{ vars.SITE_URL }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -116,11 +116,11 @@ jobs:
             exit 0
           fi
           if [ -z "$COOLIFY_API_TOKEN$COOLIFY_WEBHOOK_URL$SITE_URL" ]; then
-            echo "::notice title=Sin despliegue::La imagen está publicada. Falta configurar el entorno Producción (docs/despliegue.md)."
+            echo "::notice title=Sin despliegue::La imagen está publicada. Falta configurar el entorno Production (docs/despliegue.md)."
             exit 0
           fi
           for nombre in COOLIFY_API_TOKEN COOLIFY_WEBHOOK_URL SITE_URL; do
-            if [ -z "${!nombre}" ]; then echo "::error::Falta $nombre en el entorno Producción"; exit 1; fi
+            if [ -z "${!nombre}" ]; then echo "::error::Falta $nombre en el entorno Production"; exit 1; fi
           done
           # Al repetir, puede que solo fallara la comprobación: no hace falta otro corte.
           if (( GITHUB_RUN_ATTEMPT > 1 )) && LIMITE="${LIMITE:-10000}" node scripts/esperar-despliegue.mjs; then

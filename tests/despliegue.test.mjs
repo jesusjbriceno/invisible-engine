@@ -25,6 +25,9 @@ test("el compose usa solo la imagen publicada, sin indexar por defecto y sin pue
   const compose = await leer(COMPOSE);
   assert.match(compose, /^\s+image: ghcr\.io\/jesusjbriceno\/invisible-engine:\$\{ENGINE_IMAGE_TAG:-latest\}$/m);
   assert.match(compose, /^\s+SITE_INDEXABLE: \$\{SITE_INDEXABLE:-false\}$/m);
+  // Coolify asocia el dominio por el nombre del servicio y el puerto del contenedor.
+  assert.match(compose, /^  engine:$/m);
+  assert.match(compose, /^\s+SERVICE_URL_ENGINE_8080: \/$/m);
   assert.match(compose, /http:\/\/127\.0\.0\.1:8080\/healthz/);
   assert.doesNotMatch(compose, /^\s+(?:build|ports|container_name):/m);
 });
