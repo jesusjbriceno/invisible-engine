@@ -17,7 +17,10 @@ test("la clave cambia con una entrada de la imagen y no con el resto", async t =
   t.after(() => rm(copia, { recursive: true, force: true }));
   const git = (...args) => execFileSync("git", ["-c", "user.name=prueba", "-c", "user.email=prueba@example.com",
     "-c", "commit.gpgsign=false", ...args], { cwd: copia, stdio: "pipe" });
-  for (const entrada of ENTRADAS) await cp(path.join(RAIZ, entrada), path.join(copia, entrada), { recursive: true });
+  // Solo lo que está en git: otras pruebas crean y borran capturas en visor/escenarios/local mientras se copia.
+  const archivos = execFileSync("git", ["ls-files", "-z", "--", ...ENTRADAS], { cwd: RAIZ, encoding: "utf8" }).split("\0").filter(Boolean);
+  assert.ok(archivos.length > 20);
+  for (const archivo of archivos) await cp(path.join(RAIZ, archivo), path.join(copia, archivo));
   const confirmar = () => { git("add", "-A"); git("commit", "-qm", "x"); return claveContenido(copia); };
   git("init", "-q");
   const primera = confirmar();
