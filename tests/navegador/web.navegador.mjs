@@ -13,7 +13,8 @@ const BASE = "/invisible-engine/";
 const TIPOS = {
   ".html": "text/html", ".js": "text/javascript", ".css": "text/css",
   ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png",
-  ".webmanifest": "application/manifest+json"
+  ".webmanifest": "application/manifest+json", ".woff2": "font/woff2",
+  ".txt": "text/plain; charset=utf-8"
 };
 let destino, servidor, navegador, origen, sitioActual;
 
@@ -145,6 +146,40 @@ test("Web sin conexión: sala, galería y Studio tras la primera visita", async 
 
   await pagina.goto(origen + BASE + "studio/");
   await pagina.waitForFunction(() => typeof ProyectoStudio === "object");
+  const fuenteSinRed = await pagina.evaluate(async () => {
+    await document.fonts.ready;
+    await document.fonts.load('16px "DM Sans Variable"', "Invisible Engine");
+    return document.fonts.check('16px "DM Sans Variable"');
+  });
+  assert.equal(fuenteSinRed, true, "la fuente alojada sigue disponible sin conexión");
+  assert.deepEqual(errores, []);
+});
+
+test("Web: las fuentes alojadas de la marca se cargan desde la web construida", async t => {
+  const { pagina, errores } = await abrir(t, "studio/");
+  const fuentes = await pagina.evaluate(async () => {
+    await document.fonts.ready;
+    const dm = await document.fonts.load('16px "DM Sans Variable"', "Invisible Engine Studio");
+    const sg = await document.fonts.load('16px "Space Grotesk Variable"', "Invisible Engine Studio");
+    return {
+      dm: document.fonts.check('16px "DM Sans Variable"'),
+      sg: document.fonts.check('16px "Space Grotesk Variable"'),
+      dmCargadas: dm.length,
+      sgCargadas: sg.length,
+      woff2: performance.getEntriesByType("resource").map(r => r.name).filter(n => n.endsWith(".woff2")).sort(),
+      cuerpo: getComputedStyle(document.body).fontFamily,
+      titulo: getComputedStyle(document.querySelector(".marca")).fontFamily
+    };
+  });
+  assert.equal(fuentes.dm, true);
+  assert.equal(fuentes.sg, true);
+  assert.equal(fuentes.dmCargadas, 1);
+  assert.equal(fuentes.sgCargadas, 1);
+  assert.equal(fuentes.woff2.length, 2, JSON.stringify(fuentes.woff2));
+  assert.ok(fuentes.woff2.some(url => url.includes("dm-sans-latin-wght-normal.woff2")));
+  assert.ok(fuentes.woff2.some(url => url.includes("space-grotesk-latin-wght-normal.woff2")));
+  assert.match(fuentes.cuerpo, /DM Sans Variable/);
+  assert.match(fuentes.titulo, /Space Grotesk Variable/);
   assert.deepEqual(errores, []);
 });
 
