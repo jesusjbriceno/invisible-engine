@@ -69,23 +69,24 @@ async function subirFoto(pagina) {
   await selector.setFiles({ name: "foto.png", mimeType: "image/png", buffer: Buffer.from(PNG, "base64") });
 }
 
-const leerGuardado = pagina =>
+const leerGuardado = (pagina, clave = "borrador") =>
   pagina.evaluate(
-    () =>
+    clave =>
       new Promise((resolve, reject) => {
         const solicitud = indexedDB.open("invisible-engine-studio", 1);
         solicitud.onerror = () => reject(solicitud.error);
         solicitud.onsuccess = () => {
           const db = solicitud.result;
           const transaccion = db.transaction("borradores", "readonly");
-          const peticion = transaccion.objectStore("borradores").get("borrador");
+          const peticion = transaccion.objectStore("borradores").get(clave);
           peticion.onerror = () => reject(peticion.error);
           peticion.onsuccess = () => {
             db.close();
             resolve(peticion.result ?? null);
           };
         };
-      })
+      }),
+    clave
   );
 
 test("Guardado automático: editar, deshacer, subir foto, recargar y restaurar", async t => {
@@ -172,7 +173,13 @@ test("Nuevo: cancelar no toca el borrador y aceptar lo sustituye", async t => {
   assert.equal(await pagina.inputValue("#title"), "Antes de reiniciar");
 
   pagina.once("dialog", dialogo => dialogo.accept());
-  await pagina.click("#reset");
+  const alSustituir = await pagina.evaluate(() => {
+    document.getElementById("reset").click();
+    const evento = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(evento);
+    return evento.defaultPrevented;
+  });
+  assert.equal(alSustituir, true, "avisa si se cierra antes de sustituir el borrador");
   await pagina.waitForFunction(() => document.getElementById("title").value === "Mi primer mapa");
   await esperarEstado(pagina, ESTADO_GUARDADO);
 
@@ -258,9 +265,11 @@ test("Un borrador guardado dañado no impide arrancar ni se borra sin avisar", a
   assert.equal(await pagina.inputValue("#title"), "Mi primer mapa");
   await pagina.waitForTimeout(1300);
   assert.equal(await leerGuardado(pagina), "{borrador roto");
+  assert.equal(await leerGuardado(pagina, "borrador-apartado"), "{borrador roto");
 
   await cambiarTitulo(pagina, "Después del daño");
   await esperarEstado(pagina, ESTADO_GUARDADO);
   assert.equal(JSON.parse(await leerGuardado(pagina)).title, "Después del daño");
+  assert.equal(await leerGuardado(pagina, "borrador-apartado"), "{borrador roto");
   assert.deepEqual(errores, []);
 });

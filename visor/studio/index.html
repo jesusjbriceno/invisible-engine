@@ -324,7 +324,7 @@ $('json').onchange=async()=>{
  try{load(ProyectoStudio.leer(texto))}
  catch(error){render(error instanceof Error&&error.message?error.message:'El archivo no es un borrador válido de Studio 0.1.')}
 }
-window.onbeforeunload=e=>{if(dirty&&autoguardado.debeAvisarAlCerrar()){e.preventDefault();e.returnValue=true}}
+window.onbeforeunload=e=>{if(dirty&&autoguardado.debeAvisarAlCerrar()||autoguardado.sustituyendo()){e.preventDefault();e.returnValue=true}}
 const miniaturas = new Map()
 function filtrar(){
  const texto = $('search').value.toLowerCase()

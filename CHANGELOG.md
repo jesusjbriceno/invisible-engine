@@ -2,7 +2,7 @@
 
 ## Sin publicar
 
-- Studio guarda automáticamente el borrador, con sus fotos, en el dispositivo y lo recupera al volver a abrirlo. Con varias pestañas abiertas solo guarda la primera. Si el navegador no permite guardar o coordinar las pestañas (por ejemplo, por HTTP en la red local), Studio avisa y sigue funcionando. Conviene descargar el proyecto como copia: el navegador puede borrar sus datos.
+- Studio guarda automáticamente el borrador, con sus fotos, en el dispositivo y lo recupera al volver a abrirlo. Con varias pestañas abiertas solo guarda la primera. Si el navegador no permite guardar o coordinar las pestañas (por ejemplo, por HTTP en la red local), Studio avisa y sigue funcionando. Si el borrador guardado está dañado, conserva una copia. Conviene descargar el proyecto como copia: el navegador puede borrar sus datos.
 
 ## 0.2.0 - 2026-12-22
 

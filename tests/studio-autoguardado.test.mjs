@@ -82,6 +82,10 @@ function almacenFalso(inicial = null) {
       if (estado.fallarLectura) throw new Error("fallo de lectura");
       return estado.texto;
     },
+    async apartar(texto) {
+      if (estado.fallarApartado) throw new Error("fallo al apartar");
+      estado.apartado = texto;
+    },
     async escribir(texto) {
       estado.escrituras.push(texto);
       if (estado.fallarEscritura) throw new Error("fallo de escritura");
@@ -175,6 +179,7 @@ test("un borrador guardado dañado avisa, no restaura y no se borra", async () =
   assert.equal(estados[0].aviso, true);
   assert.match(estados[0].mensaje, /dañado/);
   assert.equal(almacen.estado.texto, "{borrador roto");
+  assert.equal(almacen.estado.apartado, "{borrador roto", "queda una copia antes de permitir guardar");
 
   temporizadores.avanzar(5000);
   await asentar();
@@ -185,6 +190,90 @@ test("un borrador guardado dañado avisa, no restaura y no se borra", async () =
   temporizadores.avanzar(1000);
   await asentar();
   assert.equal(JSON.parse(almacen.estado.texto).title, "Después del daño");
+});
+
+test("si no puede apartar el borrador dañado, no lo sobrescribe", async () => {
+  const { Autoguardado } = cargar();
+  const almacen = almacenFalso("{borrador roto");
+  almacen.estado.fallarApartado = true;
+  const { controlador, estados, temporizadores } = controlar(Autoguardado, almacen);
+  await controlador.iniciar();
+  assert.deepEqual(estados.map(estado => estado.clave), ["dañadoSinCopia"]);
+  controlador.cambio(proyecto("Nuevo"));
+  temporizadores.avanzar(3000);
+  await asentar();
+  assert.equal(almacen.estado.texto, "{borrador roto");
+  assert.equal(controlador.debeAvisarAlCerrar(), true);
+});
+
+test("no guarda nada hasta terminar la copia del borrador dañado", async () => {
+  const { Autoguardado } = cargar();
+  const almacen = almacenFalso("{borrador roto");
+  let soltar;
+  almacen.apartar = () => new Promise(resolve => { soltar = resolve; });
+  const { controlador, temporizadores } = controlar(Autoguardado, almacen);
+  const iniciando = controlador.iniciar();
+  await asentar();
+  controlador.cambio(proyecto("Nuevo"));
+  temporizadores.avanzar(3000);
+  await asentar();
+  assert.equal(almacen.estado.texto, "{borrador roto");
+  soltar();
+  await iniciando;
+  await asentar();
+  assert.equal(JSON.parse(almacen.estado.texto).title, "Nuevo");
+});
+
+// Almacén cuyas escrituras terminan cuando lo decide la prueba.
+function almacenLento() {
+  const escrituras = [];
+  return {
+    escrituras,
+    leer: async () => null,
+    escribir: texto => new Promise((resolver, rechazar) => escrituras.push({ texto, resolver, rechazar }))
+  };
+}
+
+test("mientras se sustituye el borrador hay algo que perder al cerrar", async () => {
+  const { Autoguardado } = cargar();
+  const almacen = almacenLento();
+  const { controlador } = controlar(Autoguardado, almacen);
+  await controlador.iniciar();
+  assert.equal(controlador.sustituyendo(), false);
+  controlador.reemplazar(proyecto("Nuevo"));
+  assert.equal(controlador.sustituyendo(), true);
+  almacen.escrituras[0].resolver();
+  await asentar();
+  assert.equal(controlador.sustituyendo(), false);
+
+  controlador.reemplazar(proyecto("Otro"));
+  almacen.escrituras[1].rechazar(new Error("sin espacio"));
+  await asentar();
+  assert.equal(controlador.sustituyendo(), false);
+
+  const sinAlmacen = controlar(Autoguardado, null);
+  await sinAlmacen.controlador.iniciar();
+  sinAlmacen.controlador.reemplazar(proyecto());
+  assert.equal(sinAlmacen.controlador.sustituyendo(), false);
+});
+
+test("si falla un guardado con otro en espera, intenta el nuevo una sola vez", async () => {
+  const { Autoguardado } = cargar();
+  const almacen = almacenLento();
+  const { controlador, estados, temporizadores } = controlar(Autoguardado, almacen);
+  await controlador.iniciar();
+  controlador.cambio(proyecto("Muy grande"));
+  temporizadores.avanzar(1000);
+  controlador.reemplazar(proyecto("Vacío"));
+  almacen.escrituras[0].rechazar(new Error("sin espacio"));
+  await asentar();
+  assert.equal(almacen.escrituras.length, 2);
+  assert.equal(JSON.parse(almacen.escrituras[1].texto).title, "Vacío");
+  assert.deepEqual(estados, []);
+  almacen.escrituras[1].rechazar(new Error("sin espacio"));
+  await asentar();
+  assert.equal(almacen.escrituras.length, 2);
+  assert.deepEqual(estados.map(estado => estado.clave), ["error"]);
 });
 
 test("reemplazar sustituye el borrador de inmediato y descarta cambios pendientes", async () => {

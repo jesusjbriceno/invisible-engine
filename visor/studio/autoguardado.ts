@@ -8,6 +8,7 @@ var AutoguardadoStudio = (() => {
   type Almacen = {
     leer(): Promise<string | null>;
     escribir(texto: string): Promise<void>;
+    apartar(texto: string): Promise<void>;
   };
 
   type Bloqueos = {
@@ -19,7 +20,7 @@ var AutoguardadoStudio = (() => {
     cancelar(id: number): void;
   };
 
-  type ClaveEstado = "restaurado" | "guardado" | "noDisponible" | "bloqueado" | "dañado" | "error";
+  type ClaveEstado = "restaurado" | "guardado" | "noDisponible" | "bloqueado" | "dañado" | "dañadoSinCopia" | "error";
 
   type Estado = {
     clave: ClaveEstado;
@@ -48,12 +49,14 @@ var AutoguardadoStudio = (() => {
     cambio(proyecto: Proyecto): void;
     reemplazar(proyecto: Proyecto): void;
     debeAvisarAlCerrar(): boolean;
+    sustituyendo(): boolean;
     liberar(): void;
   };
 
   const NOMBRE_BASE = "invisible-engine-studio";
   const NOMBRE_ALMACEN = "borradores";
   const CLAVE_BORRADOR = "borrador";
+  const CLAVE_APARTADO = "borrador-apartado";
   const NOMBRE_BLOQUEO = "invisible-engine-studio-borrador";
   const RETRASO = 1000;
 
@@ -64,7 +67,9 @@ var AutoguardadoStudio = (() => {
       "No se puede guardar automáticamente en este dispositivo. Usa «Guardar proyecto» para descargar tu borrador.",
     bloqueado:
       "Otra pestaña de Studio está guardando el borrador. Esta pestaña no lo sobrescribirá; usa «Guardar proyecto» para descargar tus cambios.",
-    dañado: "El borrador guardado está dañado y no se ha podido restaurar. No se ha borrado.",
+    dañado: "El borrador guardado está dañado y no se ha podido restaurar. Se conserva una copia en este dispositivo.",
+    dañadoSinCopia:
+      "El borrador guardado está dañado y no se ha borrado. Studio no guardará automáticamente; usa «Guardar proyecto» para descargar tus cambios.",
     error: "No se pudo guardar automáticamente el borrador. Usa «Guardar proyecto» para descargar tus cambios."
   };
 
@@ -128,12 +133,12 @@ var AutoguardadoStudio = (() => {
         }
       });
     }
-    async function escribir(texto: string): Promise<void> {
+    async function poner(clave: string, texto: string): Promise<void> {
       const db = await abrir();
       return new Promise<void>((resolve, reject) => {
         try {
           const transaccion = db.transaction(NOMBRE_ALMACEN, "readwrite");
-          const peticion = transaccion.objectStore(NOMBRE_ALMACEN).put(texto, CLAVE_BORRADOR);
+          const peticion = transaccion.objectStore(NOMBRE_ALMACEN).put(texto, clave);
           peticion.onerror = () => reject(peticion.error ?? new Error("No se pudo guardar el borrador."));
           transaccion.onerror = () => reject(transaccion.error ?? new Error("No se pudo guardar el borrador."));
           transaccion.onabort = () => reject(transaccion.error ?? new Error("No se pudo guardar el borrador."));
@@ -143,7 +148,11 @@ var AutoguardadoStudio = (() => {
         }
       });
     }
-    return { leer, escribir };
+    return {
+      leer,
+      escribir: texto => poner(CLAVE_BORRADOR, texto),
+      apartar: texto => poner(CLAVE_APARTADO, texto)
+    };
   }
 
   function obtenerLocks(): LockManager | null {
@@ -227,6 +236,7 @@ var AutoguardadoStudio = (() => {
     let sinGuardar = false;
     let guardando = false;
     let repetir = false;
+    let reemplazo = false;
     let temporizador: number | null = null;
     let liberarBloqueo: (() => void) | null = null;
     const avisados = new Set<string>();
@@ -250,10 +260,10 @@ var AutoguardadoStudio = (() => {
       }
     }
 
-    function noDisponible() {
+    function noDisponible(clave: "noDisponible" | "dañadoSinCopia" = "noDisponible") {
       disponible = false;
       cancelarTemporizador();
-      anunciar("noDisponible", true);
+      anunciar(clave, true);
     }
 
     function programar() {
@@ -277,6 +287,7 @@ var AutoguardadoStudio = (() => {
       try {
         texto = serializar(proyectoActual);
       } catch {
+        reemplazo = false;
         anunciar("error", true);
         return;
       }
@@ -286,7 +297,13 @@ var AutoguardadoStudio = (() => {
       } catch {
         // El siguiente cambio lo vuelve a intentar: puede haberse liberado espacio.
         guardando = false;
-        repetir = false;
+        if (repetir) {
+          // Había un cambio posterior en espera, quizá más pequeño.
+          repetir = false;
+          void vaciar();
+          return;
+        }
+        reemplazo = false;
         anunciar("error", true);
         return;
       }
@@ -295,6 +312,7 @@ var AutoguardadoStudio = (() => {
       if (rev > revisionGuardada) revisionGuardada = rev;
       if (revision <= revisionGuardada) {
         sinGuardar = false;
+        reemplazo = false;
         anunciar("guardado");
       } else {
         sinGuardar = true;
@@ -348,6 +366,16 @@ var AutoguardadoStudio = (() => {
         try {
           restaurado = leerBorrador(texto);
         } catch {
+          // Nada se guarda encima hasta tener la copia.
+          preparado = false;
+          try {
+            await almacen.apartar(texto);
+          } catch {
+            preparado = true;
+            noDisponible("dañadoSinCopia");
+            return;
+          }
+          preparado = true;
           anunciar("dañado", true);
         }
         if (restaurado !== null) {
@@ -374,11 +402,18 @@ var AutoguardadoStudio = (() => {
       revision++;
       sinGuardar = true;
       cancelarTemporizador();
-      if (disponible && !bloqueado && preparado) void vaciar();
+      if (disponible && !bloqueado && preparado) {
+        reemplazo = true;
+        void vaciar();
+      }
     }
 
     function debeAvisarAlCerrar(): boolean {
       return sinGuardar;
+    }
+
+    function sustituyendo(): boolean {
+      return reemplazo;
     }
 
     function liberar(): void {
@@ -390,7 +425,7 @@ var AutoguardadoStudio = (() => {
       }
     }
 
-    return { iniciar, cambio, reemplazar, debeAvisarAlCerrar, liberar };
+    return { iniciar, cambio, reemplazar, debeAvisarAlCerrar, sustituyendo, liberar };
   }
 
   return {
