@@ -231,7 +231,7 @@ test("Un GLB bruto inválido no deja escenario ni temporales", async t => {
   assert.ok(!existsSync(path.join(salida, "escenario.datos.json")));
 });
 
-test("Limpia toda la carpeta reservada si falla la escritura del modelo o del escenario y permite reintentar", async t => {
+test("Limpia lo que escribió si falla la escritura del modelo o del escenario y permite reintentar", async t => {
   const { principal } = await import(COMANDO);
   const casos = [
     ["modelo", {
@@ -267,6 +267,28 @@ test("Limpia toda la carpeta reservada si falla la escritura del modelo o del es
     assert.equal(reintento, 0, nombre);
     assert.deepEqual((await readdir(salida)).sort(), ["escena.glb", "escenario.json"], nombre);
   }
+});
+
+test("Un fallo no borra archivos ajenos que lleguen a la carpeta durante la conversión", async t => {
+  const { base, falso, registro, blend } = await prepararCaso(t);
+  const salida = path.join(base, "salida");
+  const aviso = path.join(base, "seguir");
+  const hijo = spawn(process.execPath, [COMANDO, blend, "--salida", salida], {
+    env: { ...process.env, BLENDER: path.join(falso, "blender"), FALSO_REGISTRO: registro, FALSO_ESPERA: aviso, FALSO_BRUTO_ROTO: "1" },
+    stdio: "ignore"
+  });
+  const fin = new Promise(resolver => hijo.on("close", resolver));
+  try {
+    for (let i = 0; i < 500 && !existsSync(registro); i++) await new Promise(r => setTimeout(r, 20));
+    await mkdir(path.join(salida, "carpeta"));
+    await writeFile(path.join(salida, "carpeta", "ajeno.txt"), "usuario");
+    await writeFile(path.join(salida, "nota.txt"), "usuario");
+  } finally {
+    await writeFile(aviso, "");
+  }
+  assert.equal(await fin, 1);
+  assert.deepEqual((await readdir(salida)).sort(), ["carpeta", "nota.txt"]);
+  assert.equal(await readFile(path.join(salida, "carpeta", "ajeno.txt"), "utf8"), "usuario");
 });
 
 test("Rechaza una carpeta de salida no vacía y no borra nada", async t => {

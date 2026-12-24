@@ -6,7 +6,7 @@
 // desactivados, recibe el GLB bruto y los datos v2, comprime el GLB en Node
 // y escribe escenario.json al final.
 
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
@@ -21,6 +21,8 @@ const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MODELO = "escena.glb";
 const GLB_BRUTO = "escena.bruto.glb";
 const DATOS_TEMPORALES = "escenario.datos.json";
+const TEMPORALES = [GLB_BRUTO, DATOS_TEMPORALES];
+const ESCENARIO = "escenario.json";
 
 const OPCIONES_CON_VALOR = new Map(Object.entries({
   "--inicio": "inicio",
@@ -82,23 +84,15 @@ export function parsearArgumentos(argv, { existe = esArchivo } = {}) {
   return o;
 }
 
-function limpiarTemporales(destino) {
-  for (const nombre of [GLB_BRUTO, DATOS_TEMPORALES]) {
+// Borra solo archivos que escribe la conversión: en la carpeta pueden haber
+// aparecido otros mientras trabajaba Blender.
+function limpiar(destino, nombres) {
+  for (const nombre of nombres) {
     try {
       rmSync(path.join(destino, nombre), { force: true });
     } catch {
       // La limpieza no debe ocultar el error original.
     }
-  }
-}
-
-function limpiarCarpeta(destino) {
-  try {
-    for (const entrada of readdirSync(destino)) {
-      rmSync(path.join(destino, entrada), { recursive: true, force: true });
-    }
-  } catch {
-    // La limpieza no debe ocultar el error original.
   }
 }
 
@@ -159,7 +153,7 @@ async function lanzar({ o, blender, destino, comando, comprimir, escribir }) {
   const codigo = await ejecutarBlender(blender, comando);
   if (codigo !== 0) {
     console.error(`Error: Blender terminó con el código ${codigo}. Revisa los mensajes anteriores.`);
-    if (!o.simular) limpiarCarpeta(destino);
+    if (!o.simular) limpiar(destino, [...TEMPORALES, MODELO, ESCENARIO]);
     return codigo === null ? 1 : codigo;
   }
   if (o.simular) {
@@ -198,7 +192,7 @@ async function lanzar({ o, blender, destino, comando, comprimir, escribir }) {
     // escenario.json se escribe al final: si algo se interrumpe antes, la
     // carpeta no parece completa.
     escribir(rutaEscenario, JSON.stringify(datos, null, 2) + "\n", "utf8");
-    limpiarTemporales(destino);
+    limpiar(destino, TEMPORALES);
     console.log(
       `Conversión completada: ${Object.keys(datos.nodos).length} posiciones, ${datos.luces.length} luces, ` +
       `${resultado.llamadas} llamadas de dibujo, modelo de ${formatoTamano(resultado.bytes)} en ${destino} (${segundos} s)`
@@ -206,7 +200,7 @@ async function lanzar({ o, blender, destino, comando, comprimir, escribir }) {
     console.log("El visor y Studio todavía no abren escenas v2.");
     return 0;
   } catch (error) {
-    limpiarCarpeta(destino);
+    limpiar(destino, [...TEMPORALES, MODELO, ESCENARIO]);
     console.error("Error: " + error.message);
     return 1;
   }

@@ -22,6 +22,7 @@ import sys
 import warnings
 
 import bpy
+from mathutils import Matrix
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import capturar  # noqa: E402
@@ -253,7 +254,15 @@ def preparar_exportacion(escena):
             bpy.data.meshes.remove(copia)
             continue
         temporal = bpy.data.objects.new("exportar_" + clave[0], copia)
-        temporal.matrix_world = matriz
+        sin_sesgo = Matrix.LocRotScale(*matriz.decompose())
+        if any(abs(a - b) > 1e-5 for f, g in zip(matriz, sin_sesgo) for a, b in zip(f, g)):
+            # Un objeto suelto no puede guardar el sesgo que hereda de un
+            # padre con escala desigual: se aplica a los vértices.
+            copia.transform(matriz)
+            if matriz.determinant() < 0:
+                copia.flip_normals()
+        else:
+            temporal.matrix_world = matriz
         escena.collection.objects.link(temporal)
         creados.append(temporal)
     for objeto in originales:

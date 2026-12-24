@@ -455,6 +455,46 @@ test("Prueba real con Blender: textos y curvas se exportan una sola vez", async 
   for (const [zona, cantidad] of Object.entries(zonas)) assert.ok(cantidad > 0, "falta geometría: " + zona);
 });
 
+const CONSTRUCTOR_SESGO = String.raw`
+import bpy, math, sys
+bpy.ops.wm.read_factory_settings(use_empty=True)
+escena = bpy.context.scene
+bpy.ops.mesh.primitive_plane_add(size=20, location=(0, 0, 0))
+# Cubo girado 45 grados bajo un padre con escala desigual, normal y en espejo.
+for y, escala in ((3, 3), (-3, -3)):
+    padre = bpy.data.objects.new("padre", None)
+    padre.location = (0, y, 1)
+    padre.scale = (escala, 1, 1)
+    escena.collection.objects.link(padre)
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, 0, 0))
+    hijo = bpy.context.object
+    hijo.parent = padre
+    hijo.rotation_euler = (0, 0, math.pi / 4)
+camara = bpy.data.objects.new("camara", bpy.data.cameras.new("camara"))
+camara.location = (0, 0, 1.5)
+escena.collection.objects.link(camara)
+escena.camera = camara
+bpy.ops.wm.save_as_mainfile(filepath=sys.argv[sys.argv.index("--") + 1])
+`;
+
+test("Prueba real con Blender: conserva piezas inclinadas por un padre de escala desigual", async t => {
+  const resultado = await convertirReal(t, CONSTRUCTOR_SESGO, ["--inicio", "0,0", "--zona", "0,0,0,0"]);
+  if (!resultado) return;
+  const triangulos = await triangulosMundo(resultado.doc);
+  for (const z of [-3, 3]) {
+    // Cara superior: un rombo de 4,24 por 1,41 m que mira hacia arriba.
+    const tapa = triangulos.filter(tri => tri.every(p => Math.abs(p[1] - 1.5) < 0.01 && Math.abs(p[2] - z) < 1));
+    assert.equal(tapa.length, 2, "cara superior en z = " + z);
+    for (const [x, dz] of [[2.1213, 0], [-2.1213, 0], [0, 0.7071], [0, -0.7071]]) {
+      assert.ok(tapa.flat().some(p => Math.hypot(p[0] - x, p[2] - z - dz) < 0.01), "falta la esquina " + [x, z + dz]);
+    }
+    for (const [a, b, c] of tapa) {
+      const normal = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+      assert.ok(normal > 0, "la cara superior mira hacia abajo en z = " + z);
+    }
+  }
+});
+
 const CONSTRUCTOR_LUCES = String.raw`
 import bpy, sys
 bpy.ops.wm.read_factory_settings(use_empty=True)
