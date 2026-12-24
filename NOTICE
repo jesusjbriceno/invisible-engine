@@ -3,10 +3,12 @@ Copyright 2026 Jesús Briceño
 Proyecto original de Jesús Briceño
 https://github.com/jesusjbriceno/invisible-engine
 
-Bajo Apache License 2.0 (LICENSE), salvo blender/capturar.py.
+Bajo Apache License 2.0 (LICENSE), salvo blender/capturar.py, blender/convertir.py y
+blender/escena.py.
 
-blender/capturar.py usa la API de Python de Blender y se distribuye bajo
-GNU General Public License 3.0 o posterior (blender/LICENSE-GPL-3.0.txt).
+blender/capturar.py, blender/convertir.py y blender/escena.py usan la API de
+Python de Blender y se distribuyen bajo GNU General Public License 3.0 o
+posterior (blender/LICENSE-GPL-3.0.txt).
 
 Incluye las fuentes variables DM Sans y Space Grotesk, autoalojadas en
 visor/fuentes/, bajo SIL Open Font License 1.1:
