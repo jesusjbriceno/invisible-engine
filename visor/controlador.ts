@@ -1,5 +1,15 @@
 import { imagenDe, resolver, seleccionar } from "./motor.js";
 import type { Accion, Escenario, Pose } from "./motor.js";
+import { resolverV2, seleccionarV2, vistaDe } from "./escena.js";
+import type { EscenarioV2 } from "./escena.js";
+
+type EscenarioVisible = Escenario | EscenarioV2;
+const resolverDe = (e: EscenarioVisible, desde: Pose, accion: Accion) =>
+  e.version === 2 ? resolverV2(e, desde, accion) : resolver(e, desde, accion);
+const vistaDeEscenario = (e: EscenarioVisible, pose: Pose) =>
+  e.version === 2 ? vistaDe(e, pose) : imagenDe(e, pose);
+const seleccionarDe = (e: EscenarioVisible, desde: Pose, hasta: Pose) =>
+  e.version === 2 ? seleccionarV2(e, desde, hasta) : seleccionar(e, desde, hasta);
 
 const ACCIONES: Accion[] = ["girarIzq", "girarDer", "avanzar", "retroceder", "pasoIzq", "pasoDer"];
 
@@ -26,7 +36,7 @@ export interface Paso {
 export interface Interfaz<Contexto> {
   cargar(src: string): Promise<unknown>;
   /** Fija una vista sin animación: la inicial y la que se repone tras un fallo. */
-  mostrar(src: string): Promise<unknown>;
+  mostrar(src: string, pose?: Pose): Promise<unknown>;
   /** Termina cuando la vista de destino queda fija en pantalla. */
   animar(paso: Paso, contexto?: Contexto): Promise<void>;
   alCambiar(estado: Estado): void;
@@ -35,7 +45,7 @@ export interface Interfaz<Contexto> {
 
 export type ResultadoAccion = "completada" | "ignorada" | "fallida";
 
-export function crearControlador<Contexto = undefined>(escenario: Escenario, interfaz: Interfaz<Contexto>) {
+export function crearControlador<Contexto = undefined>(escenario: EscenarioVisible, interfaz: Interfaz<Contexto>) {
   let pose: Pose = { ...escenario.inicio };
   let ocupado = true, error = false;
 
@@ -43,12 +53,12 @@ export function crearControlador<Contexto = undefined>(escenario: Escenario, int
   const notificar = () => interfaz.alCambiar(estado());
 
   function destino(accion: Accion): Pose | undefined {
-    const resultado = resolver(escenario, pose, accion);
+    const resultado = resolverDe(escenario, pose, accion);
     return resultado.tipo === "permitido" ? resultado.destino : undefined;
   }
 
   function planear(hasta: Pose) {
-    const { destino: vista, intermedia } = seleccionar(escenario, pose, hasta);
+    const { destino: vista, intermedia } = seleccionarDe(escenario, pose, hasta);
     return { vista, intermedia: interfaz.intermedias() ? intermedia : undefined };
   }
 
@@ -70,7 +80,7 @@ export function crearControlador<Contexto = undefined>(escenario: Escenario, int
     /** Muestra la vista inicial. Si falla, el visor queda sin habilitar. */
     async iniciar(): Promise<void> {
       notificar();
-      await interfaz.mostrar(imagenDe(escenario, pose));
+      await interfaz.mostrar(vistaDeEscenario(escenario, pose), pose);
       ocupado = false;
       notificar();
       precargar();
@@ -94,7 +104,7 @@ export function crearControlador<Contexto = undefined>(escenario: Escenario, int
       } catch {
         error = true;
         resultado = "fallida";
-        void interfaz.mostrar(imagenDe(escenario, pose)).catch(() => {});
+        void interfaz.mostrar(vistaDeEscenario(escenario, pose), pose).catch(() => {});
       }
       ocupado = false;
       notificar();

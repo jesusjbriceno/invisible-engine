@@ -366,9 +366,9 @@ test("El visor muestra en inglés los errores al abrir un escenario", async t =>
   assert.equal(await pagina.locator("#estado").textContent(), "Select the scenario exported from Studio.");
   await pagina.locator("#archivo").setInputFiles({ name: "a.json", mimeType: "application/json", buffer: Buffer.from('{"version":2}') });
   await pagina.waitForFunction(() => /^Error loading the scenario: /.test(document.getElementById("estado").textContent));
-  assert.equal(await pagina.locator("#estado").textContent(), "Error loading the scenario: Invalid field version");
+  assert.equal(await pagina.locator("#estado").textContent(), "Error loading the scenario: Invalid field titulo");
   await pagina.click("#idioma");
-  assert.equal(await pagina.locator("#estado").textContent(), "Error al cargar el escenario: Campo version inválido");
+  assert.equal(await pagina.locator("#estado").textContent(), "Error al cargar el escenario: Campo titulo inválido");
 });
 
 test("El dominio decide el idioma de la primera visita y el botón sigue mandando", async t => {

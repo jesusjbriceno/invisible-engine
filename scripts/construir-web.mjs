@@ -14,7 +14,10 @@ import { fileURLToPath } from "node:url";
 import { cspDeHtml } from "../servir-visor.mjs";
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const EXTENSIONES = new Set([".html", ".js", ".css", ".json", ".svg", ".woff2", ".txt"]);
+const EXTENSIONES = new Set([".html", ".js", ".css", ".json", ".svg", ".woff2", ".txt", ".glb"]);
+// Código 3D que solo necesita quien abre una escena v2: se guarda en la
+// caché la primera vez que se pide, no al instalar el service worker.
+const DIFERIDOS = new Set(["escena3d.js"]);
 // Capturas y pruebas del equipo: nunca se publican.
 const PRIVADAS = new Set([path.join("escenarios", "local")]);
 // Orígenes de la PWA y su ruta dentro de la web publicada.
@@ -80,18 +83,24 @@ async function generarServiceWorker({ pwa, destino }) {
   const archivos = (await listar(destino)).filter(archivo => archivo !== "sw.js");
   const huella = createHash("sha256");
   huella.update(plantilla);
-  const huellas = [];
+  const huellasPorArchivo = new Map();
   for (const archivo of archivos) {
     const contenido = await readFile(path.join(destino, archivo));
     huella.update("\0" + archivo + "\0");
     huella.update(contenido);
-    huellas.push("sha256-" + createHash("sha256").update(contenido).digest("base64"));
+    huellasPorArchivo.set(archivo, "sha256-" + createHash("sha256").update(contenido).digest("base64"));
   }
+  const precargados = archivos.filter(archivo => !DIFERIDOS.has(archivo));
+  const diferidos = archivos.filter(archivo => DIFERIDOS.has(archivo));
+  const huellas = precargados.map(archivo => huellasPorArchivo.get(archivo));
+  const huellasDiferidas = diferidos.map(archivo => huellasPorArchivo.get(archivo));
   const version = huella.digest("hex");
   const sw = plantilla
     .replace("__VERSION__", version)
-    .replace("__ARCHIVOS__", () => JSON.stringify(archivos))
-    .replace("__HUELLAS__", () => JSON.stringify(huellas));
+    .replace("__ARCHIVOS__", () => JSON.stringify(precargados))
+    .replace("__HUELLAS__", () => JSON.stringify(huellas))
+    .replace("__DIFERIDOS__", () => JSON.stringify(diferidos))
+    .replace("__HUELLAS_DIFERIDAS__", () => JSON.stringify(huellasDiferidas));
   await writeFile(path.join(destino, "sw.js"), sw);
 }
 

@@ -21,6 +21,7 @@ const listar = async dir => (await readdir(dir, { recursive: true, withFileTypes
 
 const leerVersion = sw => /const VERSION = "([^"]+)";/.exec(sw)?.[1];
 const leerArchivos = sw => JSON.parse(/const ARCHIVOS = (\[[^\n]*\]);/.exec(sw)?.[1] ?? "null");
+const leerDiferidos = sw => JSON.parse(/const DIFERIDOS = (\[[^\n]*\]);/.exec(sw)?.[1] ?? "null");
 
 function dimensionesPng(datos) {
   assert.equal(datos.subarray(1, 4).toString("ascii"), "PNG");
@@ -107,8 +108,12 @@ test("sw.js precachea todos los archivos publicados menos él mismo y es determi
   assert.ok(leerVersion(swA), "el worker declara su versión");
 
   const publicados = (await listar(destinoA)).filter(a => a !== "sw.js");
-  assert.deepEqual(leerArchivos(swA), publicados);
-  assert.ok(!leerArchivos(swA).includes("sw.js"));
+  const precargados = leerArchivos(swA);
+  const diferidos = leerDiferidos(swA);
+  assert.deepEqual([...precargados, ...diferidos].sort(), publicados);
+  assert.ok(!precargados.includes("sw.js"));
+  assert.deepEqual(diferidos, ["escena3d.js"], "el código 3D no se precarga al instalar");
+  assert.ok(!precargados.includes("escena3d.js"));
   for (const esperado of [
     "index.html", "studio/index.html", "visor.js", "studio/autoguardado.js",
     "escenarios/sala/escenario.json", "escenarios/galeria/vistas/umbral-0.svg",
@@ -122,6 +127,7 @@ test("sw.js precachea todos los archivos publicados menos él mismo y es determi
   assert.match(swA, /invisible-engine-web-/);
   assert.doesNotMatch(swA, /skipWaiting\s*\(/);
   assert.match(swA, /cache:\s*"reload"|cache:\s*"no-store"/);
+  assert.match(swA, /integrity: HUELLAS_DIFERIDAS\[indice\]/);
 });
 
 test("La versión cambia al cambiar un archivo precacheado o la lógica del worker", async t => {

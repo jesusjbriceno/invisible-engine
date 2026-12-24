@@ -23,7 +23,7 @@ test("la web incluye visor, Studio, ejemplos y licencias", async t => {
   const destino = path.join(await temporal(t), "sitio");
   await construirWeb({ destino });
   const archivos = await listar(destino);
-  for (const esperado of ["index.html", "visor.js", "visor.css", "motor.js", "studio/index.html", "studio/edicion.js",
+  for (const esperado of ["index.html", "visor.js", "visor.css", "motor.js", "escena3d.js", "escena.js", "contrato-v2.js", "studio/index.html", "studio/edicion.js",
     "escenarios/sala/escenario.json", "escenarios/galeria/vistas/umbral-0.svg", "LICENSE", "NOTICE",
     "marca.css", "fuentes/dm-sans-latin-wght-normal.woff2", "fuentes/space-grotesk-latin-wght-normal.woff2",
     "fuentes/DM-Sans-OFL.txt", "fuentes/Space-Grotesk-OFL.txt"]) {
@@ -72,4 +72,25 @@ test("cada página lleva su política de seguridad y autoriza solo sus scripts",
       .map(m => `'sha256-${createHash("sha256").update(m[1]).digest("base64")}'`);
     assert.equal(scriptSrc, ["'self'", ...hashes].join(" "));
   }
+});
+
+test("la web publica el modelo GLB y el service worker no precarga el código 3D", async t => {
+  const base = await temporal(t);
+  const origen = path.join(base, "origen"), destino = path.join(base, "sitio");
+  await mkdir(path.join(origen, "escenarios", "v2"), { recursive: true });
+  await writeFile(path.join(origen, "escenarios", "v2", "escena.glb"), Buffer.from("glTF"));
+  await writeFile(path.join(origen, "escenarios", "v2", "escenario.json"), "{}");
+  await writeFile(path.join(origen, "escena3d.js"), "export {};");
+  await writeFile(path.join(origen, "visor.js"), "export {};");
+  await construirWeb({ origen, destino });
+  assert.deepEqual(await listar(path.join(destino, "escenarios", "v2")), ["escena.glb", "escenario.json"]);
+  const sw = await readFile(path.join(destino, "sw.js"), "utf8");
+  const archivos = JSON.parse(/const ARCHIVOS = (\[.*?\]);/.exec(sw)[1]);
+  const diferidos = JSON.parse(/const DIFERIDOS = (\[.*?\]);/.exec(sw)[1]);
+  assert.ok(!archivos.includes("escena3d.js"), JSON.stringify(archivos));
+  assert.ok(archivos.includes("visor.js"));
+  assert.deepEqual(diferidos, ["escena3d.js"]);
+  const huellasDiferidas = JSON.parse(/const HUELLAS_DIFERIDAS = (\[.*?\]);/.exec(sw)[1]);
+  assert.equal(huellasDiferidas.length, 1);
+  assert.match(sw, /integrity: HUELLAS_DIFERIDAS\[indice\]/);
 });

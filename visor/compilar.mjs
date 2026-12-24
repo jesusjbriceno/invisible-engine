@@ -1,9 +1,14 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
 
 const MODULOS = [
   { fuente: "motor", salida: "motor", modo: "modulo" },
+  { fuente: "contrato-v2", salida: "contrato-v2", modo: "modulo" },
+  { fuente: "escena", salida: "escena", modo: "modulo" },
   { fuente: "idioma", salida: "idioma", modo: "modulo" },
+  { fuente: "idioma-visor", salida: "idioma-visor", modo: "modulo" },
   { fuente: "cache", salida: "cache", modo: "modulo" },
   { fuente: "controlador", salida: "controlador", modo: "modulo" },
   { fuente: "visor", salida: "visor", modo: "modulo" },
@@ -58,6 +63,23 @@ for (const { fuente, salida, modo, nombre, api } of MODULOS) {
   if (salida.startsWith("studio/")) generado = generado.replace(/[ \t]+$/gm, "");
   generados.set(salida + ".js", generado);
 }
+
+// El visor 3D concentra three.js, el cargador GLB, las luces de área y el
+// decodificador de meshopt en un módulo que solo se descarga al abrir una
+// escena v2. Se compila con recorte de código muerto y sin CDN.
+const paquete3d = await build({
+  entryPoints: [fileURLToPath(new URL("escena3d.mjs", import.meta.url))],
+  bundle: true,
+  write: false,
+  format: "esm",
+  platform: "browser",
+  target: "es2022",
+  minify: true,
+  legalComments: "none",
+  treeShaking: true,
+  logLevel: "silent"
+});
+generados.set("escena3d.js", paquete3d.outputFiles[0].text);
 
 if (process.argv.includes("--check")) {
   const desactualizados = [];
