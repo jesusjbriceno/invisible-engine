@@ -11,7 +11,7 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   analizarArgumentos, construirComando, ejecutarBlender, esArchivo, esModuloPrincipal,
-  localizarBlender, prepararCarpeta, rutaSalidaLocal, rutasParaBlender, validarRecorridoComun
+  localizarBlender, prepararCarpeta, reservarCarpeta, rutaSalidaLocal, rutasParaBlender, validarRecorridoComun
 } from "./lib/blender-comun.mjs";
 import { validarEscenarioV2 } from "./lib/contrato-v2.mjs";
 import { comprimirGlb } from "./lib/glb.mjs";
@@ -133,6 +133,16 @@ export async function principal(argv) {
   if (!o.simular) [parametros.salida] = rutasParaBlender(blender, [destino]);
   const comando = construirComando({ blend: blendReal, script: scriptReal, json: JSON.stringify(parametros) });
   console.log("Lanzando Blender:", blender);
+  if (o.simular) return lanzar({ o, blender, destino, comando });
+  const liberar = reservarCarpeta(destino);
+  try {
+    return await lanzar({ o, blender, destino, comando });
+  } finally {
+    liberar();
+  }
+}
+
+async function lanzar({ o, blender, destino, comando }) {
   const inicioReloj = Date.now();
   const codigo = await ejecutarBlender(blender, comando);
   if (codigo !== 0) {
@@ -192,7 +202,7 @@ export async function principal(argv) {
   }
 }
 
-if (esModuloPrincipal(import.meta.url)) {
+if (esModuloPrincipal(import.meta)) {
   principal(process.argv.slice(2))
     .then(codigo => { process.exitCode = codigo; })
     .catch(error => {

@@ -77,6 +77,8 @@ def leer_luces(escena, escala, origen):
     modelo (metros relativos al inicio); la rotación y la dirección no se
     escalan y la intensidad no cambia.
     """
+    # La visibilidad que cuenta es la del render, no la de la vista.
+    capturar.mostrar_como_render(bpy.context.view_layer)
     dg = bpy.context.evaluated_depsgraph_get()
     encontradas = []
     for instancia in dg.object_instances:

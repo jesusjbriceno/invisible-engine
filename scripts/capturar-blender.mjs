@@ -167,7 +167,7 @@ export async function principal(argv) {
   return 0;
 }
 
-if (esModuloPrincipal(import.meta.url)) {
+if (esModuloPrincipal(import.meta)) {
   principal(process.argv.slice(2))
     .then(codigo => { process.exitCode = codigo; })
     .catch(error => {

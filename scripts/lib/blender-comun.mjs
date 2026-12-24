@@ -1,7 +1,7 @@
 // Utilidades compartidas por los comandos que lanzan Blender desde Node.
 
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -197,6 +197,26 @@ export function prepararCarpeta(ruta) {
   }
 }
 
+// Reserva la carpeta para una sola ejecución. Devuelve la función que la
+// libera. La segunda comprobación cubre una conversión que haya terminado
+// entre prepararCarpeta y la reserva.
+export function reservarCarpeta(ruta) {
+  mkdirSync(ruta, { recursive: true });
+  const reserva = path.join(ruta, ".en-curso");
+  try {
+    writeFileSync(reserva, "", { flag: "wx" });
+  } catch (error) {
+    if (error.code !== "EEXIST") throw error;
+    throw new Error(`Ya hay otra conversión en curso en la carpeta: ${ruta}. Si se interrumpió, vacía tú mismo su contenido`);
+  }
+  const liberar = () => rmSync(reserva, { force: true });
+  if (readdirSync(ruta).length > 1) {
+    liberar();
+    throw new Error(`La carpeta de salida no está vacía: ${ruta}. Elige otra --salida o vacía tú mismo su contenido`);
+  }
+  return liberar;
+}
+
 export function construirComando({ blend, script, json }) {
   return [
     "--background", "--factory-startup", "--disable-autoexec", "--python-exit-code", "1",
@@ -217,6 +237,9 @@ export function ejecutarBlender(blender, comando) {
   });
 }
 
-export function esModuloPrincipal(metaUrl) {
-  return Boolean(process.argv[1]) && path.resolve(process.argv[1]) === fileURLToPath(metaUrl);
+export function esModuloPrincipal(meta) {
+  if (typeof meta.main === "boolean") return meta.main;
+  // Node resuelve los enlaces simbólicos del módulo, pero no los de argv.
+  return Boolean(process.argv[1]) && existsSync(process.argv[1]) &&
+    realpathSync(process.argv[1]) === realpathSync(fileURLToPath(meta.url));
 }

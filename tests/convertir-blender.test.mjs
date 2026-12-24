@@ -1,14 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Logger, NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { getBounds } from "@gltf-transform/functions";
+import { reservarCarpeta } from "../scripts/lib/blender-comun.mjs";
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const COMANDO = path.join(raiz, "scripts", "convertir-blender.mjs");
@@ -29,6 +30,9 @@ if (process.env.FALSO_FALLA) {
 const guiones = process.argv.indexOf("--");
 if (guiones < 0) { process.stderr.write("faltan parámetros\\n"); process.exit(2); }
 const parametros = JSON.parse(process.argv[guiones + 1]);
+if (process.env.FALSO_ESPERA) {
+  while (!fs.existsSync(process.env.FALSO_ESPERA)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+}
 if (parametros.simular) {
   process.stdout.write("Posiciones detectadas: 2\\nExtensión: x de 0.00 a 1.00, y de 0.00 a 0.00 (metros de la escena)\\n");
   process.exit(0);
@@ -256,14 +260,61 @@ test("--simular detecta posiciones y no escribe nada", async t => {
 });
 
 test("Escribe la salida por defecto bajo visor/escenarios/local", async t => {
-  const { falso, registro, blend } = await prepararCaso(t);
-  const r = ejecutar({ FALSO_REGISTRO: registro, PATH: falso + path.delimiter + process.env.PATH },
-    [blend, "--titulo", "Local de prueba"]);
-  const esperada = path.join(raiz, "visor", "escenarios", "local", "local-de-prueba");
-  t.after(() => rm(esperada, { recursive: true, force: true }));
+  const { base, falso, registro, blend } = await prepararCaso(t);
+  // Copia aislada del proyecto: la prueba nunca toca los recorridos de quien la ejecuta.
+  const proyecto = path.join(base, "proyecto");
+  await mkdir(proyecto);
+  for (const nombre of ["scripts", "blender", "package.json"]) {
+    await cp(path.join(raiz, nombre), path.join(proyecto, nombre), { recursive: true });
+  }
+  await symlink(path.join(raiz, "node_modules"), path.join(proyecto, "node_modules"), "junction");
+  const r = spawnSync(process.execPath, [path.join(proyecto, "scripts", "convertir-blender.mjs"), blend, "--titulo", "Local de prueba"],
+    { encoding: "utf8", env: { ...process.env, BLENDER: path.join(falso, "blender"), FALSO_REGISTRO: registro } });
   assert.equal(r.status, 0, r.stdout + "\n" + r.stderr);
-  assert.ok(existsSync(path.join(esperada, "escenario.json")));
-  assert.ok(existsSync(path.join(esperada, "escena.glb")));
+  const esperada = path.join(proyecto, "visor", "escenarios", "local", "local-de-prueba");
+  assert.deepEqual((await readdir(esperada)).sort(), ["escena.glb", "escenario.json"]);
+});
+
+test("Los comandos de Blender funcionan a través de un enlace simbólico", async t => {
+  const { base } = await prepararCaso(t);
+  const enlace = path.join(base, "repo");
+  await symlink(raiz, enlace, "junction");
+  for (const nombre of ["capturar-blender.mjs", "convertir-blender.mjs"]) {
+    const r = spawnSync(process.execPath, [path.join(enlace, "scripts", nombre), "nada.blend"], { encoding: "utf8" });
+    assert.equal(r.status, 1, nombre);
+    assert.match(r.stderr, /El archivo Blender no existe: nada\.blend/, nombre);
+  }
+});
+
+test("Dos conversiones a la misma carpeta no se mezclan", async t => {
+  const { base, falso, registro, blend } = await prepararCaso(t);
+  const salida = path.join(base, "salida");
+  const aviso = path.join(base, "seguir");
+  const env = { ...process.env, BLENDER: path.join(falso, "blender"), FALSO_REGISTRO: registro, FALSO_ESPERA: aviso };
+  const primera = spawn(process.execPath, [COMANDO, blend, "--salida", salida, "--titulo", "Primera"], { env, stdio: "ignore" });
+  const fin = new Promise(resolver => primera.on("close", resolver));
+  try {
+    for (let i = 0; i < 500 && !existsSync(registro); i++) await new Promise(r => setTimeout(r, 20));
+    assert.ok(existsSync(registro), "la primera conversión no llegó a lanzar Blender");
+    const segunda = ejecutar({ BLENDER: env.BLENDER }, [blend, "--salida", salida, "--titulo", "Segunda"]);
+    assert.equal(segunda.status, 1, segunda.stdout + "\n" + segunda.stderr);
+    assert.match(segunda.stderr, /no está vacía|otra conversión/);
+  } finally {
+    await writeFile(aviso, "");
+  }
+  assert.equal(await fin, 0);
+  assert.equal(JSON.parse(await readFile(path.join(salida, "escenario.json"), "utf8")).titulo, "Primera");
+  assert.deepEqual((await readdir(salida)).sort(), ["escena.glb", "escenario.json"]);
+});
+
+test("La reserva de la carpeta es exclusiva y respeta un resultado ajeno", async t => {
+  const { base } = await prepararCaso(t);
+  const liberar = reservarCarpeta(base + "/nueva");
+  assert.throws(() => reservarCarpeta(base + "/nueva"), /otra conversión/);
+  await writeFile(path.join(base, "nueva", "escenario.json"), "{}");
+  liberar();
+  assert.throws(() => reservarCarpeta(base + "/nueva"), /no está vacía/);
+  assert.deepEqual(await readdir(path.join(base, "nueva")), ["escenario.json"]);
 });
 
 test("Valida las opciones antes de lanzar Blender", async t => {
