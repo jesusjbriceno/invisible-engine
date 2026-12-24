@@ -9,12 +9,12 @@ const ROOT_POR_DEFECTO = fileURLToPath(new URL("./visor/", import.meta.url));
 export const HOST_POR_DEFECTO = "127.0.0.1";
 export const PUERTO_POR_DEFECTO = 8174;
 
-const BINARIOS = new Set(["image/jpeg", "image/png", "image/webp", "font/woff2"]);
+const BINARIOS = new Set(["image/jpeg", "image/png", "image/webp", "font/woff2", "model/gltf-binary"]);
 const types = new Map(Object.entries({
   ".html": "text/html", ".js": "text/javascript", ".css": "text/css",
   ".json": "application/json", ".svg": "image/svg+xml",
   ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp",
-  ".woff2": "font/woff2"
+  ".woff2": "font/woff2", ".glb": "model/gltf-binary"
 }));
 
 function construirCsp(hashesScript = []) {

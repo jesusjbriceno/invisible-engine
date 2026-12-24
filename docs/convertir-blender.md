@@ -2,7 +2,7 @@
 
 El comando `npm run convertir` toma un archivo `.blend`, detecta sus posiciones y genera una escena 3D en datos: un modelo GLB optimizado y un manifiesto `escenario.json` v2 (véase [contrato del escenario v2](contrato-v2.md)). Todo ocurre en tu ordenador; el archivo no sale de tu equipo.
 
-El visor y Studio todavía no abren escenas v2. El comando deja los archivos listos para los siguientes pasos y el contrato v1 de recorridos con fotos sigue funcionando igual.
+El visor abre escenas v2 con three.js; Studio todavía no las abre. El contrato v1 de recorridos con fotos sigue funcionando igual y no descarga el código 3D.
 
 ## Requisitos
 
@@ -47,7 +47,7 @@ Blender se localiza por `--blender`, después la variable de entorno `BLENDER`, 
 
 - **Posiciones y caminos**: se detectan con el mismo núcleo que `npm run capturar` (cuadrícula cardinal, tolerancia de suelo de 5 cm, paso libre para un cuerpo de radio `--radio` y enlaces dirigidos). Los nodos v2 guardan `xy` en metros relativos al inicio, sin vistas.
 - **Geometría renderizable**: el GLB aplica los modificadores y excluye lo oculto para el render. Los objetos solo visibles en el viewport sí se exportan, como en la captura. Se incluyen las instancias directas y anidadas de Geometry Nodes, las instancias clásicas por vértices o caras y los objetos de sistemas de partículas que ve el sondeo, con sus materiales; si alguna geometría no se puede exportar se muestra un `Aviso:` con los nombres.
-- **Marco y unidades**: el origen del modelo queda en el suelo del punto inicial y todo se pasa a metros reales respetando `unit_settings.scale_length`. La escena de Blender no se mueve: la escala y el desplazamiento al origen viajan en los datos temporales y se aplican en Node como transformación padre del GLB antes de unir y cuantizar; las luces se convierten numéricamente con la misma matriz. Las luces y los `xy` usan el mismo marco.
+- **Marco y unidades**: el origen del modelo queda en el suelo del punto inicial y todo se pasa a metros reales respetando `unit_settings.scale_length`. La escena de Blender no se mueve: la escala y el desplazamiento al origen viajan en los datos temporales y se aplican en Node como transformación padre del GLB antes de unir y comprimir; las luces se convierten numéricamente con la misma matriz. Las luces y los `xy` usan el mismo marco.
 - **Materiales PBR**: Blender exporta al GLB los materiales que entiende glTF (Principled BSDF, factores y texturas accesibles o embebidas).
 - **Luces**: se convierten las luces renderables de tipo sol, área, punto y foco con sus colores lineales e intensidades radiométricas listas para three.js. Se sigue la salida activa de la luz y su nodo Emission: el color y la fuerza multiplican el color y la energía de la luz. Si una entrada está conectada a una textura, IES u otro nodo, se usa su valor sin conectar y se muestra un `Aviso:` con el nombre de la luz. Las ocultas para el render no se exportan; las ocultas solo en el viewport sí, igual que la geometría. El fondo da el color y la intensidad de `ambiente`, siguiendo la salida activa del mundo y su nodo Background con el mismo criterio de aviso, y la exposición de la vista se guarda en `ambiente.exposicion`. Las luces de área van en el JSON porque glTF no las tiene; con `normalize` desactivado la potencia efectiva es la energía por el área de la forma, y los discos y elipses se representan como rectángulos de igual potencia.
 - **Cámara**: `camara.altura` y `camara.fov` salen de las opciones y la escena.
@@ -65,7 +65,7 @@ Blender se localiza por `--blender`, después la variable de entorno `BLENDER`, 
 El GLB bruto se comprime en Node, no en Blender, porque en Windows una directiva de control de aplicaciones puede bloquear los compresores que trae Blender. El comando:
 
 1. Valida los datos v2 antes de comprimir.
-2. Compone el GLB con cuantización `KHR_mesh_quantization` y une las mallas estáticas por material para reducir llamadas de dibujo. No usa Draco ni Meshopt: así el visor no necesitará un decodificador WebAssembly ni pedirá `'wasm-unsafe-eval'` en la política de seguridad.
+2. Compone el GLB con Meshopt (`EXT_meshopt_compression`) y cuantización (`KHR_mesh_quantization`), y une las mallas estáticas por material para reducir llamadas de dibujo. El visor lo decodifica con la implementación de referencia en JavaScript de `meshoptimizer`, sin WebAssembly; no usa Draco y no hace falta `'wasm-unsafe-eval'` en la política de seguridad.
 3. Escribe `escenario.json` al final y borra el GLB bruto y el JSON temporal. Si la ejecución se interrumpe antes, la carpeta no parece completa.
 
 `escenario.json` se valida antes de escribirse con las reglas de [contrato v2](contrato-v2.md): versión, números finitos, salidas existentes y dirigidas, tipos de luz conocidos y ruta de modelo segura.
@@ -82,8 +82,8 @@ El GLB bruto se comprime en Node, no en Blender, porque en Windows una directiva
 - **Las puertas cerradas bloquean** y la alineación de la cuadrícula decide qué huecos se cruzan. Prueba con `--simular`.
 - **Texturas accesibles.** Si el `.blend` apunta a texturas externas que no están a su alcance, el GLB saldrá sin ellas.
 - **Modelos grandes tardan.** La exportación de Blender puede llevar decenas de segundos o minutos en escenas con miles de objetos; la compresión en Node es posterior.
-- El visor y Studio no abren escenas v2 todavía; los archivos generados se pueden inspeccionar con otras herramientas de glTF/three.js.
+- El visor abre escenas v2; Studio todavía no. Los archivos generados también se pueden inspeccionar con otras herramientas de glTF/three.js.
 
 ## Pruebas
 
-`npm run check` no necesita Blender: incluye pruebas del núcleo Python, del validador v2 y del comando con un Blender falso. La conversión real con Blender y el archivo de muestra se prueba a mano mientras el visor no consuma v2.
+`npm run check` no necesita Blender: incluye pruebas del núcleo Python, del validador v2 y del comando con un Blender falso. La conversión real con Blender y el archivo de muestra se prueba a mano.

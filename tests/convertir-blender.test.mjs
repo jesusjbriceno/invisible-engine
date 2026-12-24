@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 import { Logger, NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { getBounds } from "@gltf-transform/functions";
+import { MeshoptDecoder } from "meshoptimizer";
 import { reservarCarpeta } from "../scripts/lib/blender-comun.mjs";
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -144,8 +145,10 @@ test("Lanza Blender sin shell, con autoexec desactivado y parámetros JSON; comp
   assert.equal(escenario.escenario, undefined);
   const glb = leerGlb(path.join(salida, "escena.glb"));
   assert.ok(glb.extensionsUsed.includes("KHR_mesh_quantization"));
+  assert.ok(glb.extensionsUsed.includes("EXT_meshopt_compression"));
+  assert.ok(glb.extensionsRequired.includes("EXT_meshopt_compression"));
   assert.match(r.stdout, /Conversión completada/);
-  assert.match(r.stdout, /no abren escenas v2/);
+  assert.match(r.stdout, /El visor abre escenas v2/);
 });
 
 test("Aplica el encuadre temporal como padre del GLB y no lo escribe en escenario.json", async t => {
@@ -160,7 +163,8 @@ test("Aplica el encuadre temporal como padre del GLB y no lo escribe en escenari
   const escenario = JSON.parse(readFileSync(path.join(salida, "escenario.json"), "utf8"));
   assert.equal(escenario.encuadre, undefined);
   assert.equal(escenario.escenario, undefined);
-  const io = new NodeIO().setLogger(new Logger(Logger.Verbosity.SILENT)).registerExtensions(ALL_EXTENSIONS);
+  const io = new NodeIO().setLogger(new Logger(Logger.Verbosity.SILENT)).registerExtensions(ALL_EXTENSIONS)
+    .registerDependencies({ "meshopt.decoder": MeshoptDecoder });
   const doc = await io.readBinary(new Uint8Array(readFileSync(path.join(salida, "escena.glb"))));
   const caja = getBounds(doc.getRoot().listScenes()[0]);
   assert.ok(Math.abs(caja.min[0] - 1) < 0.03 && Math.abs(caja.max[0] - 3) < 0.03, JSON.stringify(caja));
@@ -327,6 +331,7 @@ test("Escribe la salida por defecto bajo visor/escenarios/local", async t => {
   for (const nombre of ["scripts", "blender", "package.json"]) {
     await cp(path.join(raiz, nombre), path.join(proyecto, nombre), { recursive: true });
   }
+  await cp(path.join(raiz, "visor", "contrato-v2.js"), path.join(proyecto, "visor", "contrato-v2.js"));
   await symlink(path.join(raiz, "node_modules"), path.join(proyecto, "node_modules"), "junction");
   const r = spawnSync(process.execPath, [path.join(proyecto, "scripts", "convertir-blender.mjs"), blend, "--titulo", "Local de prueba"],
     { encoding: "utf8", env: { ...process.env, BLENDER: path.join(falso, "blender"), FALSO_REGISTRO: registro } });
