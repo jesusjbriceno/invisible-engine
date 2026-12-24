@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+- Nuevo comando local `npm run convertir -- archivo.blend`: convierte un `.blend` en una escena 3D de datos con un modelo `escena.glb` cuantizado y un manifiesto `escenario.json` v2 con posiciones, luces, cámara y ambiente. Reutiliza el sondeo y la detección de posiciones de la captura automática, respeta la escala de unidades de Blender, coloca el origen en el suelo del inicio y no guarda ni modifica el `.blend`. El GLB se exporta sin tocar la escena de Blender: la escala y el desplazamiento al inicio se aplican como transformación padre en Node antes de comprimir, y las luces se pasan con la misma matriz. El GLB se comprime en Node con `@gltf-transform` (cuantización `KHR_mesh_quantization` y unión de mallas estáticas por material, sin Draco ni Meshopt para no necesitar `'wasm-unsafe-eval'`) y `escenario.json` se escribe al final. El límite por defecto de posiciones para convertir es 2000 (la captura sigue en 200). Documentado en `docs/contrato-v2.md` y `docs/convertir-blender.md`. El visor y Studio todavía no abren escenas v2; el contrato v1 sigue igual.
+
 ## 0.5.1 - 2026-12-23
 
 - Los dos escenarios de ejemplo se ven enteros en inglés: título, lugares y cartela. Los escenarios propios se siguen mostrando como se escribieron.
