@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { cp, mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -231,6 +231,44 @@ test("Un GLB bruto inválido no deja escenario ni temporales", async t => {
   assert.ok(!existsSync(path.join(salida, "escenario.datos.json")));
 });
 
+test("Limpia toda la carpeta reservada si falla la escritura del modelo o del escenario y permite reintentar", async t => {
+  const { principal } = await import(COMANDO);
+  const casos = [
+    ["modelo", {
+      comprimir: async ({ salida }) => {
+        writeFileSync(salida, "glb parcial");
+        throw new Error("fallo al escribir el modelo");
+      }
+    }, /fallo al escribir el modelo/],
+    ["escenario", {
+      escribir: ruta => {
+        writeFileSync(ruta, "json parcial");
+        throw new Error("fallo al escribir el escenario");
+      }
+    }, /fallo al escribir el escenario/]
+  ];
+  for (const [nombre, dependencias, patron] of casos) {
+    const { base, falso, blend } = await prepararCaso(t);
+    const salida = path.join(base, "salida");
+    const argv = [blend, "--blender", path.join(falso, "blender"), "--salida", salida, "--titulo", "Falla"];
+    let codigo;
+    const errorOriginal = console.error;
+    let errores = "";
+    console.error = (...partes) => { errores += partes.join(" ") + "\n"; };
+    try {
+      codigo = await principal(argv, dependencias);
+    } finally {
+      console.error = errorOriginal;
+    }
+    assert.equal(codigo, 1, nombre);
+    assert.match(errores, patron, nombre);
+    assert.deepEqual(await readdir(salida), [], nombre);
+    const reintento = await principal(argv);
+    assert.equal(reintento, 0, nombre);
+    assert.deepEqual((await readdir(salida)).sort(), ["escena.glb", "escenario.json"], nombre);
+  }
+});
+
 test("Rechaza una carpeta de salida no vacía y no borra nada", async t => {
   const { base, falso, registro, blend } = await prepararCaso(t);
   const salida = path.join(base, "salida");
@@ -327,6 +365,7 @@ test("Valida las opciones antes de lanzar Blender", async t => {
     [["--radio", "-1"], /--radio/],
     [["--fov", "200"], /--fov/],
     [["--max-posiciones", "0"], /--max-posiciones/],
+    [["--max-posiciones", "2001"], /--max-posiciones.*2000/],
     [["--inicio", "1,2,3,4"], /--inicio/],
     [["--inicio", "1.2.3,4"], /--inicio/],
     [["--zona", "1,2,3"], /--zona/],

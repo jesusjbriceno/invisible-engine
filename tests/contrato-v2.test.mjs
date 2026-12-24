@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { LIMITE_NODOS, validarEscenarioV2 } from "../scripts/lib/contrato-v2.mjs";
 
 const BASE = "https://example.org/escenas/instituto/escenario.json";
@@ -140,6 +140,10 @@ const rutasProhibidas = [
   ["ftp", "ftp://example.org/a.glb"],
   ["origen externo", "https://externo.example/escena.glb"],
   ["protocolo relativo", "//externo.example/escena.glb"],
+  ["protocolo relativo mismo origen", "//example.org/escenas/instituto/escena.glb"],
+  ["protocolo relativo con barras invertidas", "\\\\example.org\\escenas\\instituto\\escena.glb"],
+  ["protocolo relativo mixto", "/\\example.org/escenas/instituto/escena.glb"],
+  ["protocolo relativo mixto inverso", "\\/example.org/escenas/instituto/escena.glb"],
   ["esquema distinto", "http://example.org/escena.glb"],
   ["file desde http", "file:///tmp/escena.glb"],
   ["data", "data:model/gltf-binary;base64,AAAA"],
@@ -218,7 +222,7 @@ test("documentación v2, guía y menciones en ambos idiomas", () => {
     assert.ok(contrato.includes(termino), "el contrato v2 debe mencionar " + termino);
   }
   const guia = readFileSync(new URL("../docs/convertir-blender.md", import.meta.url), "utf8").toLowerCase();
-  for (const termino of ["hornear", "procedural", "luces", "escena.glb", "escenario.json", "npm run convertir", "--simular", "no abren", "2000"]) {
+  for (const termino of ["hornear", "procedural", "luces", "escena.glb", "escenario.json", "npm run convertir", "--simular", "no abren", "2000", "disco", "elipse", "normalize"]) {
     assert.ok(guia.includes(termino), "la guía debe mencionar " + termino);
   }
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
@@ -232,4 +236,18 @@ test("documentación v2, guía y menciones en ambos idiomas", () => {
   const cambios = readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8");
   const sinPublicar = cambios.match(/## Sin publicar([\s\S]*?)## /);
   assert.ok(sinPublicar && /convertir/.test(sinPublicar[1]), "el CHANGELOG debe describir la conversión");
+});
+
+test("NOTICE y READMEs listan todos los ficheros GPL de blender", () => {
+  const dir = new URL("../blender/", import.meta.url);
+  const gpl = readdirSync(dir).filter(nombre => nombre.endsWith(".py")).filter(nombre =>
+    readFileSync(new URL(nombre, dir), "utf8").includes("SPDX-License-Identifier: GPL-3.0-or-later")
+  ).sort();
+  assert.ok(gpl.includes("capturar.py") && gpl.includes("convertir.py") && gpl.includes("escena.py"), JSON.stringify(gpl));
+  for (const documento of ["../NOTICE", "../README.md", "../README.en.md"]) {
+    const texto = readFileSync(new URL(documento, import.meta.url), "utf8");
+    for (const archivo of gpl) {
+      assert.ok(texto.includes("blender/" + archivo), documento + " debe listar blender/" + archivo);
+    }
+  }
 });

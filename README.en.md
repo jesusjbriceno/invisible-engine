@@ -36,4 +36,4 @@ Studio logic is split into TypeScript modules: [proyecto.ts](visor/studio/proyec
 
 The DM Sans and Space Grotesk fonts under `visor/fuentes/` are distributed under the SIL Open Font License 1.1, with their licenses and notice in [NOTICE](NOTICE).
 
-The exception is [blender/capturar.py](blender/capturar.py) and [blender/convertir.py](blender/convertir.py), which use the Blender API and are distributed under [GPL 3.0 or later](blender/LICENSE-GPL-3.0.txt), as [Blender requires](https://www.blender.org/support/faq/). Notices for the local conversion dependencies are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The exception is [blender/capturar.py](blender/capturar.py), [blender/convertir.py](blender/convertir.py) and [blender/escena.py](blender/escena.py), which use the Blender API and are distributed under [GPL 3.0 or later](blender/LICENSE-GPL-3.0.txt), as [Blender requires](https://www.blender.org/support/faq/). Notices for the local conversion dependencies are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

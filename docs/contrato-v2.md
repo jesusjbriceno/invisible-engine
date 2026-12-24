@@ -61,7 +61,7 @@ Cada luz es un objeto con `tipo` igual a `"sol"`, `"area"`, `"punto"` o `"foco"`
 | Tipo | Campos | Intensidad |
 |---|---|---|
 | `sol` | `direccion`, `color`, `intensidad` | Irradiancia (energía del sol en Blender). `direccion` es la dirección de emisión, normalizada. |
-| `area` | `posicion`, `orientacion`, `ancho`, `alto`, `color`, `intensidad` | Radiancia: energía / (π · `ancho` · `alto`). `ancho` y `alto` van en metros. |
+| `area` | `posicion`, `orientacion`, `ancho`, `alto`, `color`, `intensidad` | Radiancia: potencia efectiva / (π · `ancho` · `alto`). `ancho` y `alto` van en metros. En Blender con `normalize` activado la potencia es la energía; desactivado es energía × área de la forma original. Discos y elipses se exportan como rectángulos de igual potencia. |
 | `punto` | `posicion`, `color`, `intensidad` | Energía / (4π). |
 | `foco` | `posicion`, `direccion`, `angulo`, `penumbra`, `color`, `intensidad` | Energía / (4π). `angulo` es el semángulo del cono en radianes, entre 0 y π/2; `penumbra` está entre 0 y 1. |
 
@@ -92,7 +92,7 @@ La ruta de `modelo` se resuelve contra la URL base del manifiesto:
 
 - Se permite el mismo origen que la base cuando esta usa `http:`, `https:` o `file:`. Para `file:` se considera el mismo origen mientras el protocolo sea `file:`.
 - Se rechaza `data:` para el modelo, aunque sea una imagen o un glTF embebido.
-- Se rechazan `javascript:`, `blob:`, `ftp:`, otros esquemas, orígenes externos, URL con protocolo relativo (`//…`), URL mal formadas y rutas con caracteres de control.
+- Se rechazan `javascript:`, `blob:`, `ftp:`, otros esquemas, orígenes externos, URL con protocolo relativo (`//…` o `\\…`, también con barras mixtas, aunque apunten al mismo origen), URL mal formadas y rutas con caracteres de control.
 - La opción `origenes` del validador permite añadir orígenes externos permitidos, con la misma forma que en v1.
 
 El validador de v2 vive del lado de Node (`scripts/lib/contrato-v2.mjs`) para que el comando local compruebe el resultado antes de escribir `escenario.json`. El visor no importa todavía este contrato.
@@ -126,4 +126,5 @@ La validación lanza siempre un `Error` nativo con un mensaje en español que no
 - `version: 2` identifica este contrato. Un cambio incompatible debe declarar una versión nueva y las herramientas deben rechazar versiones que no comprendan (por ejemplo, un manifiesto v1 se rechaza como v2).
 - El contrato v1 (`docs/contrato-v1.md`), los manifiestos v1 existentes, el visor actual y Studio siguen funcionando igual. El visor y Studio no abren escenas v2 todavía.
 - El GLB cuantizado necesita `three` con `GLTFLoader` y el soporte nativo de `KHR_mesh_quantization`; no necesita decodificador adicional ni relajar la política de seguridad con `'wasm-unsafe-eval'`.
+- El convertidor exporta las instancias de Geometry Nodes, las instancias clásicas por vértices o caras y los objetos de sistemas de partículas que ve el sondeo; si alguna no se puede exportar, muestra un `Aviso:` con sus nombres.
 - Los ejemplos y reglas de este contrato se comprueban en `tests/contrato-v2.test.mjs` y `tests/convertir-blender.test.mjs`.

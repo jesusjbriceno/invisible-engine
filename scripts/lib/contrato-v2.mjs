@@ -178,7 +178,9 @@ export function validarEscenarioV2(e, base, opciones = { origenes: [] }) {
     origenes.add(u.origin);
   }
 
-  if (/[\u0000-\u001f]/.test(m.modelo)) throw new Error("URL no permitida en modelo");
+  if (/^\s*[\\/]{2}/.test(m.modelo) || /[\u0000-\u001f]/.test(m.modelo)) {
+    throw new Error("URL no permitida en modelo");
+  }
   let resuelta;
   try {
     resuelta = new URL(m.modelo, baseUrl);

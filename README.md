@@ -58,4 +58,4 @@ El motor en [TypeScript](visor/motor.ts) valida el grafo, resuelve acciones y se
 
 Las fuentes DM Sans y Space Grotesk incluidas en `visor/fuentes/` se distribuyen bajo SIL Open Font License 1.1, con sus licencias y el aviso en [NOTICE](NOTICE).
 
-La excepción es [blender/capturar.py](blender/capturar.py) y [blender/convertir.py](blender/convertir.py), que usan la API de Blender y se distribuyen bajo [GPL 3.0 o posterior](blender/LICENSE-GPL-3.0.txt), como [pide Blender](https://www.blender.org/support/faq/). Los avisos de las dependencias locales de conversión están en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+La excepción es [blender/capturar.py](blender/capturar.py), [blender/convertir.py](blender/convertir.py) y [blender/escena.py](blender/escena.py), que usan la API de Blender y se distribuyen bajo [GPL 3.0 o posterior](blender/LICENSE-GPL-3.0.txt), como [pide Blender](https://www.blender.org/support/faq/). Los avisos de las dependencias locales de conversión están en [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

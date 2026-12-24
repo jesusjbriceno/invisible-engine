@@ -228,6 +228,27 @@ test("Valida las opciones antes de lanzar Blender", async t => {
   assert.ok(!existsSync(registro), "no debió lanzar Blender en ningún caso");
 });
 
+test("Con varias opciones inválidas informa el mismo error que la versión anterior", async t => {
+  const { base, falso, registro, blend } = await prepararCaso(t);
+  const entorno = { FALSO_REGISTRO: registro, PATH: falso + path.delimiter + process.env.PATH };
+  const casos = [
+    [["--resolucion", "q", "--zona", "1"], /--resolucion/],
+    [["--zona", "1", "--resolucion", "q"], /--resolucion/],
+    [["--max-posiciones", "0", "--zona", "1"], /--max-posiciones/],
+    [["--inicio", "1", "--max-posiciones", "0"], /--max-posiciones/],
+    [["--motor", " ", "--zona", "1"], /--zona/],
+    [["--resolucion", "q", "--max-posiciones", "0"], /--resolucion/],
+    [["--zona", "1", "--inicio", "1"], /--inicio/],
+    [["--fov", "0", "--resolucion", "q"], /--fov/]
+  ];
+  for (const [argumentos, patron] of casos) {
+    const r = ejecutar(entorno, [blend, "--salida", path.join(base, "salida"), ...argumentos]);
+    assert.notEqual(r.status, 0, argumentos.join(" "));
+    assert.match(r.stderr, patron, argumentos.join(" "));
+  }
+  assert.ok(!existsSync(registro), "no debió lanzar Blender en ningún caso");
+});
+
 test("--ayuda imprime el uso con las opciones y sus valores por defecto", async t => {
   const { base, falso, registro } = await prepararCaso(t);
   const r = ejecutar({ FALSO_REGISTRO: registro, PATH: falso + path.delimiter + process.env.PATH }, ["--ayuda"]);

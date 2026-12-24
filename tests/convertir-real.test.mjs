@@ -109,8 +109,11 @@ luz("punto", "POINT", (INICIO[0] + 1, INICIO[1], 2), energia=10)
 luz("foco", "SPOT", (INICIO[0] - 1, INICIO[1], 2), energia=10)
 luz_vista = luz("punto_vista", "POINT", (INICIO[0] + 2, INICIO[1], 2), energia=20)
 luz_vista.hide_set(True)
+luz_viewport = luz("punto_hide_viewport", "POINT", (INICIO[0] + 3, INICIO[1], 2), energia=30)
+luz_viewport.hide_viewport = True
 luz_oculta = luz("punto_oculta_render", "POINT", (INICIO[0] - 2, INICIO[1], 2), energia=99)
 luz_oculta.hide_render = True
+luz_oculta.hide_set(False)
 
 camara = bpy.data.cameras.new("camara")
 objeto_camara = bpy.data.objects.new("camara", camara)
@@ -208,7 +211,7 @@ test("Prueba real con Blender: convierte a metros, coloca el origen en el suelo 
   const r = ejecutar(process.execPath, [COMANDO, blend, "--salida", salida, "--inicio", "4,-2",
     "--zona", "4,-2,4,-2", "--titulo", "Unidades"]);
   assert.equal(r.status, 0, r.stdout + "\n" + r.stderr);
-  assert.match(r.stdout, /Conversión completada: 1 posiciones, 5 luces/);
+  assert.match(r.stdout, /Conversión completada: 1 posiciones, 6 luces/);
 
   const escenario = JSON.parse(await readFile(path.join(salida, "escenario.json"), "utf8"));
   assert.equal(escenario.version, 2);
@@ -219,7 +222,7 @@ test("Prueba real con Blender: convierte a metros, coloca el origen en el suelo 
   assert.deepEqual(escenario.nodos.p0.xy, [0, 0]);
   assert.equal(escenario.encuadre, undefined);
   assert.equal(escenario.escenario, undefined);
-  assert.deepEqual(escenario.luces.map(l => l.tipo).sort(), ["area", "foco", "punto", "punto", "sol"]);
+  assert.deepEqual(escenario.luces.map(l => l.tipo).sort(), ["area", "foco", "punto", "punto", "punto", "sol"]);
   const area = escenario.luces.find(l => l.tipo === "area");
   assert.ok(Math.abs(area.posicion[0]) < 0.01 && Math.abs(area.posicion[1] - 3) < 0.01 && Math.abs(area.posicion[2]) < 0.01, JSON.stringify(area));
   assert.ok(Math.abs(area.ancho - 1) < 0.01, JSON.stringify(area));
@@ -230,6 +233,8 @@ test("Prueba real con Blender: convierte a metros, coloca el origen en el suelo 
   assert.ok(Math.abs(puntos[0].intensidad - 10 / (4 * Math.PI)) < 0.01, JSON.stringify(puntos[0]));
   assert.ok(Math.abs(puntos[1].posicion[0] - 2) < 0.01 && Math.abs(puntos[1].posicion[1] - 2) < 0.01, JSON.stringify(puntos));
   assert.ok(Math.abs(puntos[1].intensidad - 20 / (4 * Math.PI)) < 0.01, JSON.stringify(puntos[1]));
+  assert.ok(Math.abs(puntos[2].posicion[0] - 3) < 0.01 && Math.abs(puntos[2].posicion[1] - 2) < 0.01, JSON.stringify(puntos));
+  assert.ok(Math.abs(puntos[2].intensidad - 30 / (4 * Math.PI)) < 0.01, JSON.stringify(puntos[2]));
   assert.ok(!escenario.luces.some(l => l.tipo === "punto" && Math.abs(l.posicion[0] + 2) < 0.01), "la luz oculta para el render no debe exportarse");
   const foco = escenario.luces.find(l => l.tipo === "foco");
   assert.ok(Math.abs(foco.posicion[0] + 1) < 0.01 && Math.abs(foco.posicion[1] - 2) < 0.01, JSON.stringify(foco));
@@ -253,4 +258,356 @@ test("Prueba real con Blender: convierte a metros, coloca el origen en el suelo 
   assert.ok(!existsSync(marca), "el script registrado del .blend llegó a ejecutarse");
   assert.ok(!existsSync(marcaDriver), "el driver de Python del .blend llegó a evaluarse");
   assert.equal(huella(), original);
+});
+
+async function convertirReal(t, constructor, argumentosExtra = []) {
+  const blender = blenderDisponible();
+  if (!blender) {
+    t.skip("prueba opcional: actívala con CONVERTIR_BLENDER_REAL=1 (y BLENDER si no se localiza solo)");
+    return null;
+  }
+  const base = await mkdtemp(path.join(os.tmpdir(), "convertir-real-"));
+  t.after(() => rm(base, { recursive: true, force: true }));
+  const esWindows = /\.exe$/i.test(blender);
+  const paraBlender = ruta => esWindows && process.platform === "linux"
+    ? spawnSync("wslpath", ["-w", ruta], { encoding: "utf8" }).stdout.trim() : ruta;
+  const ejecutar = (programa, argumentos) => spawnSync(programa, argumentos, {
+    encoding: "utf8", env: { ...process.env, BLENDER: blender }, timeout: 240_000
+  });
+  const blend = path.join(base, "escena.blend");
+  const constructorPy = path.join(base, "constructor.py");
+  await writeFile(constructorPy, constructor);
+  const construido = ejecutar(blender, ["--background", "--factory-startup", "--disable-autoexec",
+    "--python-exit-code", "1", "--python", paraBlender(constructorPy), "--", paraBlender(blend)]);
+  assert.equal(construido.status, 0, construido.stdout + "\n" + construido.stderr);
+  const salida = path.join(base, "salida");
+  const r = ejecutar(process.execPath, [COMANDO, blend, "--salida", salida, "--titulo", "Prueba", ...argumentosExtra]);
+  assert.equal(r.status, 0, r.stdout + "\n" + r.stderr);
+  const escenario = JSON.parse(await readFile(path.join(salida, "escenario.json"), "utf8"));
+  const glbRuta = path.join(salida, "escena.glb");
+  const glbBytes = readFileSync(glbRuta);
+  const glbJson = JSON.parse(glbBytes.subarray(20, 20 + glbBytes.readUInt32LE(12)).toString("utf8"));
+  const io = new NodeIO().setLogger(new Logger(Logger.Verbosity.SILENT)).registerExtensions(ALL_EXTENSIONS);
+  const doc = await io.readBinary(new Uint8Array(glbBytes));
+  return { r, salida, escenario, glbJson, doc };
+}
+
+const CONSTRUCTOR_INSTANCIAS = String.raw`
+import bpy, sys
+bpy.ops.wm.read_factory_settings(use_empty=True)
+escena = bpy.context.scene
+escena.unit_settings.scale_length = 1.0
+
+def material(nombre, color):
+    m = bpy.data.materials.new(nombre)
+    m.use_nodes = True
+    bsdf = m.node_tree.nodes.get("Principled BSDF")
+    bsdf.inputs["Base Color"].default_value = (color[0], color[1], color[2], 1.0)
+    return m
+
+def cubo(nombre, loc, tam, color=None, nombre_material=None, desenlazar=False):
+    bpy.ops.mesh.primitive_cube_add(size=tam, location=loc)
+    objeto = bpy.context.object
+    objeto.name = nombre
+    if color is not None:
+        objeto.data.materials.append(material(nombre_material, color))
+    if desenlazar:
+        for col in list(objeto.users_collection):
+            col.objects.unlink(objeto)
+        objeto.use_fake_user = True
+    return objeto
+
+def instanciador_gn(nombre, cantidad, offset, objeto):
+    base = cubo(nombre, (0, 0, 0), 0.01)
+    mod = base.modifiers.new("GN", "NODES")
+    ng = bpy.data.node_groups.new("NG_" + nombre, "GeometryNodeTree")
+    mod.node_group = ng
+    ng.interface.new_socket(name="Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
+    ng.interface.new_socket(name="Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    salida = ng.nodes.new("NodeGroupOutput")
+    linea = ng.nodes.new("GeometryNodeMeshLine")
+    linea.inputs["Count"].default_value = cantidad
+    linea.inputs["Start Location"].default_value = (0, 0, 0)
+    linea.inputs["Offset"].default_value = offset
+    iop = ng.nodes.new("GeometryNodeInstanceOnPoints")
+    info = ng.nodes.new("GeometryNodeObjectInfo")
+    info.inputs["Object"].default_value = objeto
+    ng.links.new(linea.outputs["Mesh"], iop.inputs["Points"])
+    ng.links.new(info.outputs["Geometry"], iop.inputs["Instance"])
+    ng.links.new(iop.outputs["Instances"], salida.inputs["Geometry"])
+    return base
+
+# Suelo de 10 por 10 m con 0,2 m de grosor y cara superior en z = 0.
+suelo = cubo("suelo", (0, 0, -0.1), 1.0)
+suelo.scale = (10, 10, 0.2)
+
+# Geometry Nodes: cuatro cubos instanciados.
+cubo_gn = cubo("cubo_gn", (0, 0, 0), 0.25, (1, 0.1, 0.1), "rojo_gn", desenlazar=True)
+gn = instanciador_gn("gn_base", 4, (1.0, 0, 0), cubo_gn)
+gn.location = (-1.5, 0, 0.125)
+
+# Geometry Nodes anidado: 2 x 2 cubos.
+cubo_anidado = cubo("cubo_anidado", (0, 0, 0), 0.25, (0.1, 0.2, 0.8), "azul_anidado", desenlazar=True)
+gn_inner = instanciador_gn("gn_inner", 2, (0.4, 0, 0), cubo_anidado)
+for col in list(gn_inner.users_collection):
+    col.objects.unlink(gn_inner)
+gn_outer = instanciador_gn("gn_outer", 2, (0, 0.4, 0), gn_inner)
+gn_outer.location = (0, -2, 0.125)
+
+# Instanciación clásica por vértices.
+bpy.ops.mesh.primitive_plane_add(size=0.01, location=(3, 0, 0.02))
+padre_vertices = bpy.context.object
+padre_vertices.name = "padre_vertices"
+padre_vertices.instance_type = "VERTS"
+hijo_vertices = cubo("hijo_vertices", (0, 0, 0.105), 0.25, (0.1, 0.8, 0.2), "verde_vertices")
+hijo_vertices.parent = padre_vertices
+hijo_vertices.location = (0, 0, 0.105)
+
+# Instanciación clásica por caras.
+bpy.ops.mesh.primitive_plane_add(size=0.01, location=(4, 0, 0.02))
+padre_caras = bpy.context.object
+padre_caras.name = "padre_caras"
+padre_caras.instance_type = "FACES"
+hijo_caras = cubo("hijo_caras", (0, 0, 0.105), 0.25, (0.9, 0.5, 0.1), "naranja_caras")
+hijo_caras.parent = padre_caras
+hijo_caras.location = (0, 0, 0.105)
+
+# Sistema de partículas con objeto instanciado.
+emisor = cubo("emisor", (-3, 0, 0.125), 0.25, (0.4, 0.4, 0.4), "gris_emisor")
+particula = cubo("particula", (0, 0, 0), 0.25, (0.6, 0.1, 0.8), "morado_particula", desenlazar=True)
+mod_ps = emisor.modifiers.new("Particulas", "PARTICLE_SYSTEM")
+ps = emisor.particle_systems[0]
+ps.settings.count = 3
+ps.settings.frame_start = 1
+ps.settings.frame_end = 1
+ps.settings.lifetime = 100
+ps.settings.effector_weights.gravity = 0.0
+ps.settings.normal_factor = 0.0
+ps.settings.factor_random = 0.0
+ps.settings.tangent_factor = 0.0
+ps.settings.render_type = "OBJECT"
+ps.settings.instance_object = particula
+
+camara = bpy.data.cameras.new("camara")
+objeto_camara = bpy.data.objects.new("camara", camara)
+objeto_camara.location = (0, 0, 1.5)
+escena.collection.objects.link(objeto_camara)
+escena.camera = objeto_camara
+escena.frame_set(10)
+bpy.context.view_layer.update()
+bpy.ops.wm.save_as_mainfile(filepath=sys.argv[sys.argv.index("--") + 1])
+print("CONSTRUCTOR ok")
+`;
+
+const CONSTRUCTOR_TEXTOS = String.raw`
+import bpy, sys
+bpy.ops.wm.read_factory_settings(use_empty=True)
+escena = bpy.context.scene
+bpy.ops.mesh.primitive_plane_add(size=10, location=(0, 0, 0))
+bpy.ops.object.text_add(location=(1, 1, 1))
+texto = bpy.context.object
+texto.data.body = "Aula"
+texto.data.extrude = 0.05
+bpy.ops.curve.primitive_bezier_circle_add(location=(-2, 1, 1))
+curva = bpy.context.object
+curva.data.bevel_depth = 0.05
+coleccion = bpy.data.collections.new("rotulos")
+bpy.ops.object.text_add(location=(0, 0, 0))
+rotulo = bpy.context.object
+rotulo.data.body = "B"
+for col in list(rotulo.users_collection):
+    col.objects.unlink(rotulo)
+coleccion.objects.link(rotulo)
+for y in (2, 3):
+    instancia = bpy.data.objects.new("instancia", None)
+    instancia.instance_type = "COLLECTION"
+    instancia.instance_collection = coleccion
+    instancia.location = (0, y, 1)
+    escena.collection.objects.link(instancia)
+camara = bpy.data.objects.new("camara", bpy.data.cameras.new("camara"))
+camara.location = (0, 0, 1.5)
+escena.collection.objects.link(camara)
+escena.camera = camara
+bpy.ops.wm.save_as_mainfile(filepath=sys.argv[sys.argv.index("--") + 1])
+`;
+
+test("Prueba real con Blender: textos y curvas se exportan una sola vez", async t => {
+  const resultado = await convertirReal(t, CONSTRUCTOR_TEXTOS, ["--inicio", "0,0", "--zona", "0,0,0,0"]);
+  if (!resultado) return;
+  const vistos = new Set();
+  const zonas = { texto: 0, curva: 0, rotulo2: 0, rotulo3: 0 };
+  let repetidos = 0;
+  for (const tri of await triangulosMundo(resultado.doc)) {
+    const [a, b, c] = tri;
+    const u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i]);
+    const area = Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) / 2;
+    if (area < 1e-6) continue;
+    const clave = tri.map(p => p.map(v => Math.round(v * 5000)).join()).sort().join("|");
+    if (vistos.has(clave)) repetidos++;
+    vistos.add(clave);
+    if (a[1] < 0.5) continue;
+    if (a[0] < -0.9) zonas.curva++;
+    else if (a[2] < -2.9) zonas.rotulo3++;
+    else if (a[2] < -1.95) zonas.rotulo2++;
+    else zonas.texto++;
+  }
+  assert.equal(repetidos, 0, "hay triángulos repetidos");
+  for (const [zona, cantidad] of Object.entries(zonas)) assert.ok(cantidad > 0, "falta geometría: " + zona);
+});
+
+const CONSTRUCTOR_LUCES = String.raw`
+import bpy, sys
+bpy.ops.wm.read_factory_settings(use_empty=True)
+escena = bpy.context.scene
+escena.unit_settings.scale_length = 1.0
+
+def cubo(nombre, loc, tam):
+    bpy.ops.mesh.primitive_cube_add(size=tam, location=loc)
+    objeto = bpy.context.object
+    objeto.name = nombre
+    return objeto
+
+suelo = cubo("suelo", (0, 0, -0.1), 1.0)
+suelo.scale = (10, 10, 0.2)
+
+# Mundo con dos salidas: la activa conecta a un fondo con Color enlazado a ruido.
+mundo = bpy.data.worlds.new("MundoNodos")
+escena.world = mundo
+mundo.use_nodes = True
+nt = mundo.node_tree
+nt.nodes.clear()
+salida_vieja = nt.nodes.new("ShaderNodeOutputWorld")
+fondo_viejo = nt.nodes.new("ShaderNodeBackground")
+fondo_viejo.inputs["Color"].default_value = (0, 1, 0, 1)
+fondo_viejo.inputs["Strength"].default_value = 9
+nt.links.new(fondo_viejo.outputs[0], salida_vieja.inputs[0])
+salida_activa = nt.nodes.new("ShaderNodeOutputWorld")
+fondo = nt.nodes.new("ShaderNodeBackground")
+fondo.inputs["Color"].default_value = (0.2, 0.4, 0.6, 1)
+fondo.inputs["Strength"].default_value = 2
+ruido = nt.nodes.new("ShaderNodeTexNoise")
+nt.links.new(ruido.outputs["Color"], fondo.inputs["Color"])
+nt.links.new(fondo.outputs[0], salida_activa.inputs[0])
+salida_vieja.is_active_output = False
+salida_activa.is_active_output = True
+
+def luz_punto(nombre, x, energia, color):
+    datos = bpy.data.lights.new(nombre, "POINT")
+    datos.energy = energia
+    datos.color = color
+    objeto = bpy.data.objects.new(nombre, datos)
+    objeto.location = (x, 0, 2)
+    escena.collection.objects.link(objeto)
+    return datos
+
+# Point 100 W rojo: la salida activa conecta a una emisión blanca de fuerza 5.
+datos = luz_punto("luz_nodos", 0, 100, (1, 0, 0))
+datos.use_nodes = True
+nt = datos.node_tree
+nt.nodes.clear()
+emision_ajena = nt.nodes.new("ShaderNodeEmission")
+emision_ajena.inputs["Color"].default_value = (0, 1, 0, 1)
+emision_ajena.inputs["Strength"].default_value = 7
+salida_ajena = nt.nodes.new("ShaderNodeOutputLight")
+nt.links.new(emision_ajena.outputs[0], salida_ajena.inputs[0])
+emision = nt.nodes.new("ShaderNodeEmission")
+emision.inputs["Color"].default_value = (1, 1, 1, 1)
+emision.inputs["Strength"].default_value = 5
+salida = nt.nodes.new("ShaderNodeOutputLight")
+nt.links.new(emision.outputs[0], salida.inputs[0])
+salida_ajena.is_active_output = False
+salida.is_active_output = True
+
+# Point 10 W con Color y Strength enlazados: usa los valores sin conectar y avisa.
+datos = luz_punto("luz_textura", 1, 10, (1, 1, 1))
+datos.use_nodes = True
+nt = datos.node_tree
+nt.nodes.clear()
+emision = nt.nodes.new("ShaderNodeEmission")
+emision.inputs["Color"].default_value = (0.2, 0.4, 0.6, 1)
+emision.inputs["Strength"].default_value = 2
+ruido = nt.nodes.new("ShaderNodeTexNoise")
+nt.links.new(ruido.outputs["Color"], emision.inputs["Color"])
+valor = nt.nodes.new("ShaderNodeValue")
+valor.outputs[0].default_value = 9
+nt.links.new(valor.outputs[0], emision.inputs["Strength"])
+salida = nt.nodes.new("ShaderNodeOutputLight")
+nt.links.new(emision.outputs[0], salida.inputs[0])
+
+def luz_area(nombre, x, forma, normalizar):
+    datos = bpy.data.lights.new(nombre, "AREA")
+    datos.shape = forma
+    datos.size = 2.0
+    datos.energy = 100
+    datos.color = (1, 1, 1)
+    datos.normalize = normalizar
+    datos.use_nodes = False
+    objeto = bpy.data.objects.new(nombre, datos)
+    objeto.location = (x, 3, 0)
+    objeto.rotation_euler = (3.141592653589793, 0, 0)
+    escena.collection.objects.link(objeto)
+
+luz_area("area_normalizada", -1, "SQUARE", True)
+luz_area("area_sin_normalizar", -2, "SQUARE", False)
+luz_area("area_disco", -3, "DISK", True)
+luz_area("area_disco_sin_normalizar", -4, "DISK", False)
+
+camara = bpy.data.cameras.new("camara")
+objeto_camara = bpy.data.objects.new("camara", camara)
+objeto_camara.location = (0, 0, 1.5)
+escena.collection.objects.link(objeto_camara)
+escena.camera = objeto_camara
+bpy.context.view_layer.update()
+bpy.ops.wm.save_as_mainfile(filepath=sys.argv[sys.argv.index("--") + 1])
+print("CONSTRUCTOR ok")
+`;
+
+test("Prueba real con Blender: exporta geometría de Geometry Nodes, anidada, clásica y partículas con sus materiales", async t => {
+  const resultado = await convertirReal(t, CONSTRUCTOR_INSTANCIAS,
+    ["--inicio", "0,0", "--zona", "0,0,0,0"]);
+  if (!resultado) return;
+  const { r, escenario, glbJson, doc } = resultado;
+  assert.match(r.stdout, /Conversión completada: 1 posiciones, 0 luces/);
+  assert.deepEqual(escenario.luces, []);
+  const triangulos = await triangulosMundo(doc);
+  // Suelo 12 + GN directo 48 + GN anidado 48 + vértices 62 + caras 26 + partículas 48.
+  assert.equal(triangulos.length, 244);
+  const materiales = new Set((glbJson.materials ?? []).map(m => m.name));
+  for (const nombre of ["rojo_gn", "azul_anidado", "verde_vertices", "naranja_caras", "morado_particula"]) {
+    assert.ok(materiales.has(nombre), "falta el material " + nombre + " en " + JSON.stringify([...materiales]));
+  }
+  const caja = getBounds(doc.getRoot().listScenes()[0]);
+  assert.ok(caja.min[0] >= -5.2 && caja.max[0] <= 5.2, JSON.stringify(caja));
+  assert.ok(caja.min[2] >= -5.2 && caja.max[2] <= 5.2, JSON.stringify(caja));
+  assert.ok(caja.min[1] > -0.25 && caja.max[1] < 0.45, JSON.stringify(caja));
+  const sueloOrigen = sueloBajo(triangulos, 0, 0);
+  assert.ok(sueloOrigen !== null && Math.abs(sueloOrigen) < 0.01, "suelo en y = 0: " + sueloOrigen);
+});
+
+test("Prueba real con Blender: sigue los nodos de luz y mundo, avisa de texturas y normaliza áreas", async t => {
+  const resultado = await convertirReal(t, CONSTRUCTOR_LUCES,
+    ["--inicio", "0,0", "--zona", "0,0,0,0"]);
+  if (!resultado) return;
+  const { r, escenario } = resultado;
+  assert.match(r.stdout, /Aviso:.*luz_textura/);
+  assert.match(r.stdout, /Aviso:.*MundoNodos/);
+  assert.equal(escenario.luces.length, 6);
+  assert.deepEqual(escenario.ambiente.color, [0.20000000298023224, 0.4000000059604645, 0.6000000238418579]);
+  assert.ok(Math.abs(escenario.ambiente.intensidad - 2) < 1e-6, JSON.stringify(escenario.ambiente));
+  const puntos = escenario.luces.filter(l => l.tipo === "punto").sort((a, b) => a.posicion[0] - b.posicion[0]);
+  assert.equal(puntos.length, 2);
+  assert.ok(Math.abs(puntos[0].posicion[0]) < 0.01, JSON.stringify(puntos[0]));
+  assert.deepEqual(puntos[0].color.map(v => Math.round(v * 1000) / 1000), [1, 0, 0]);
+  assert.ok(Math.abs(puntos[0].intensidad - 100 * 5 / (4 * Math.PI)) < 0.01, JSON.stringify(puntos[0]));
+  assert.ok(Math.abs(puntos[1].posicion[0] - 1) < 0.01, JSON.stringify(puntos[1]));
+  assert.deepEqual(puntos[1].color.map(v => Math.round(v * 1000) / 1000), [0.2, 0.4, 0.6]);
+  assert.ok(Math.abs(puntos[1].intensidad - 10 * 2 / (4 * Math.PI)) < 0.01, JSON.stringify(puntos[1]));
+  const areas = escenario.luces.filter(l => l.tipo === "area").sort((a, b) => b.posicion[0] - a.posicion[0]);
+  assert.equal(areas.length, 4);
+  const intensidades = areas.map(l => l.intensidad);
+  assert.ok(Math.abs(intensidades[0] - 100 / (Math.PI * 4)) < 0.01, JSON.stringify(areas));
+  assert.ok(Math.abs(intensidades[1] - 100 / Math.PI) < 0.01, JSON.stringify(areas));
+  assert.ok(Math.abs(intensidades[2] - 100 / (Math.PI * 4)) < 0.01, JSON.stringify(areas));
+  assert.ok(Math.abs(intensidades[3] - 25) < 0.01, JSON.stringify(areas));
+  assert.ok(areas.every(l => Math.abs(l.ancho - 2) < 0.01 && Math.abs(l.alto - 2) < 0.01), JSON.stringify(areas));
 });

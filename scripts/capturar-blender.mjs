@@ -79,12 +79,15 @@ export function parsearArgumentos(argv, { existe = esArchivo } = {}) {
   o.blend = path.resolve(posicional);
   if (o.titulo === undefined) o.titulo = path.basename(posicional).replace(/\.blend\d?$/i, "");
   if (!o.titulo.trim()) throw new Error("El valor de --titulo no puede quedar vacío");
-  validarRecorridoComun(o);
-  const medida = /^(\d{1,5})[xX](\d{1,5})$/.exec(String(o.resolucion));
-  if (!medida || Number(medida[1]) < 1 || Number(medida[2]) < 1 || Number(medida[1]) > 16384 || Number(medida[2]) > 16384) {
-    throw new Error(`El valor de --resolucion debe tener el formato anchoxalto, por ejemplo 1280x720`);
-  }
-  o.resolucion = { ancho: Number(medida[1]), alto: Number(medida[2]) };
+  validarRecorridoComun(o, {
+    entreFovYMax: valores => {
+      const medida = /^(\d{1,5})[xX](\d{1,5})$/.exec(String(valores.resolucion));
+      if (!medida || Number(medida[1]) < 1 || Number(medida[2]) < 1 || Number(medida[1]) > 16384 || Number(medida[2]) > 16384) {
+        throw new Error(`El valor de --resolucion debe tener el formato anchoxalto, por ejemplo 1280x720`);
+      }
+      valores.resolucion = { ancho: Number(medida[1]), alto: Number(medida[2]) };
+    }
+  });
   if (o.motor !== undefined && !o.motor.trim()) throw new Error(`El valor de --motor no puede quedar vacío`);
   return o;
 }

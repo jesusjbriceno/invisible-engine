@@ -58,7 +58,7 @@ export function analizarArgumentos(argv, { conValor = new Map(), marcas = new Ma
 }
 
 // Valida y normaliza las opciones comunes de recorrido y cámara.
-export function validarRecorridoComun(o) {
+export function validarRecorridoComun(o, { entreFovYMax } = {}) {
   o.rumbo = numero("--rumbo", o.rumbo);
   if (![0, 90, 180, 270].includes(o.rumbo)) throw new Error(`El valor de --rumbo debe ser 0, 90, 180 o 270`);
   o.distancia = numero("--distancia", o.distancia);
@@ -69,6 +69,7 @@ export function validarRecorridoComun(o) {
   if (!(o.radio > 0)) throw new Error(`El valor de --radio debe ser un número mayor que cero`);
   o.fov = numero("--fov", o.fov);
   if (!(o.fov > 0 && o.fov < 180)) throw new Error(`El valor de --fov debe ser un número de grados entre 1 y 179`);
+  if (entreFovYMax) entreFovYMax(o);
   o.maxPosiciones = numero("--max-posiciones", o.maxPosiciones);
   if (!Number.isInteger(o.maxPosiciones) || o.maxPosiciones < 1) {
     throw new Error(`El valor de --max-posiciones debe ser un número entero mayor que cero`);

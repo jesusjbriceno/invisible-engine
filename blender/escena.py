@@ -95,11 +95,15 @@ def construir_ambiente(color, intensidad, exposicion):
 
 
 def construir_luz(tipo, posicion=(0, 0, 0), rotacion=(0, 0, 0, 1), color=(1, 1, 1),
-                  energia=0.0, ancho=0.0, alto=0.0, angulo=0.0, penumbra=0.0):
+                  energia=0.0, ancho=0.0, alto=0.0, angulo=0.0, penumbra=0.0,
+                  normalizada=True, area_fuente=None):
     """Construye una luz v2 con intensidad radiométrica lista para three.js.
 
     - sol: irradiancia (energía de Blender).
-    - area: radiancia, energía / (π · ancho · alto).
+    - area: radiancia, potencia efectiva / (π · ancho · alto). Con
+      normalizada=False la energía de Blender es por área y la potencia
+      efectiva es energía · área de la forma original; discos y elipses se
+      representan como rectángulos de igual potencia.
     - punto y foco: energía / (4π) (potencia entre el ángulo sólido total).
     - foco: el ángulo de Blender es el cono completo; se guarda el semángulo
       de three.js, limitado a [0, π/2], y la penumbra en [0, 1].
@@ -120,6 +124,9 @@ def construir_luz(tipo, posicion=(0, 0, 0), rotacion=(0, 0, 0, 1), color=(1, 1, 
     if tipo == "area":
         if not (ancho > 0 and alto > 0):
             raise nucleo.ErrorCaptura("El área de una luz debe ser mayor que cero")
+        if not normalizada:
+            area_fuente = float(ancho) * float(alto) if area_fuente is None else float(area_fuente)
+            energia = float(energia) * area_fuente
         return {
             "tipo": "area",
             "posicion": posicion_gltf,

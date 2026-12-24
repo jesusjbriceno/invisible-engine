@@ -33,31 +33,83 @@ GLB_BRUTO = "escena.bruto.glb"
 DATOS_TEMPORALES = "escenario.datos.json"
 
 
+def _arbol_util(datos):
+    arbol = getattr(datos, "node_tree", None)
+    if arbol is None:
+        return None
+    if hasattr(datos, "use_nodes") and not datos.use_nodes:
+        return None
+    return arbol
+
+
+def _salida_activa(arbol, tipo):
+    salidas = [nodo for nodo in arbol.nodes if nodo.type == tipo]
+    for salida in salidas:
+        if getattr(salida, "is_active_output", False):
+            return salida
+    return salidas[0] if salidas else None
+
+
+def _nodo_conectado(arbol, salida):
+    """Sigue la entrada Surface de una salida, atravesando Reroute."""
+    if salida is None:
+        return None
+    entrada = salida.inputs.get("Surface")
+    if entrada is None or not entrada.is_linked:
+        return None
+    actual = entrada
+    vistos = set()
+    while actual is not None and actual.is_linked:
+        enlace = actual.links[0]
+        nodo = enlace.from_node
+        if nodo in vistos:
+            return None
+        vistos.add(nodo)
+        if nodo.type == "REROUTE":
+            actual = nodo.inputs[0] if len(nodo.inputs) else None
+            continue
+        return nodo
+    return None
+
+
+def _valor_entrada(entrada, defecto):
+    if entrada is None:
+        return defecto, False
+    return entrada.default_value, bool(entrada.is_linked)
+
+
 def leer_ambiente(escena):
     """Color e intensidad del fondo y exposición de la vista."""
     mundo = escena.world
     color = (0.0, 0.0, 0.0)
     intensidad = 0.0
     if mundo is not None:
-        arbol = getattr(mundo, "node_tree", None)
-        fondo = None
-        if arbol is not None:
-            for nodo in arbol.nodes:
-                if nodo.type == "BACKGROUND":
-                    fondo = nodo
-                    break
-        if fondo is not None:
-            try:
-                color = tuple(fondo.inputs[0].default_value)[:3]
-            except (TypeError, ValueError, IndexError):
-                color = tuple(getattr(mundo, "color", (0.0, 0.0, 0.0)))[:3]
-            try:
-                intensidad = float(fondo.inputs[1].default_value)
-            except (TypeError, ValueError, IndexError):
-                intensidad = 1.0
-        elif hasattr(mundo, "color"):
-            color = tuple(mundo.color)[:3]
+        arbol = _arbol_util(mundo)
+        if arbol is None:
+            if hasattr(mundo, "color"):
+                color = tuple(mundo.color)[:3]
             intensidad = 1.0
+        else:
+            salida = _salida_activa(arbol, "OUTPUT_WORLD")
+            fondo = _nodo_conectado(arbol, salida)
+            if fondo is None or fondo.type != "BACKGROUND":
+                print(
+                    "Aviso: el mundo «%s» no conecta la salida activa a Background; se usan color e intensidad básicos"
+                    % mundo.name
+                )
+                if hasattr(mundo, "color"):
+                    color = tuple(mundo.color)[:3]
+                intensidad = 1.0
+            else:
+                valor_color, color_enlazado = _valor_entrada(fondo.inputs.get("Color"), (0, 0, 0, 1))
+                valor_fuerza, fuerza_enlazada = _valor_entrada(fondo.inputs.get("Strength"), 1.0)
+                if color_enlazado or fuerza_enlazada:
+                    print(
+                        "Aviso: el mundo «%s» tiene el fondo con entradas conectadas; se usan los valores sin conectar"
+                        % mundo.name
+                    )
+                color = tuple(valor_color)[:3]
+                intensidad = float(valor_fuerza)
     return conversion.construir_ambiente(color, intensidad, escena.view_settings.exposure)
 
 
@@ -68,6 +120,32 @@ def color_luz(datos):
         if temperatura is not None:
             color = [c * t for c, t in zip(color, tuple(temperatura)[:3])]
     return color[:3]
+
+
+def color_y_energia_luz(datos, nombre):
+    """Sigue la salida activa de la luz hasta su nodo Emission."""
+    color = color_luz(datos)
+    energia = float(datos.energy)
+    arbol = _arbol_util(datos)
+    if arbol is None:
+        return color, energia
+    salida = _salida_activa(arbol, "OUTPUT_LIGHT")
+    emision = _nodo_conectado(arbol, salida)
+    if emision is None or emision.type != "EMISSION":
+        print(
+            "Aviso: la luz «%s» no conecta la salida activa a Emission; se usan color y energía de la luz"
+            % nombre
+        )
+        return color, energia
+    color_entrada = emision.inputs.get("Color")
+    fuerza_entrada = emision.inputs.get("Strength")
+    valor_color, color_enlazado = _valor_entrada(color_entrada, (1, 1, 1, 1))
+    valor_fuerza, fuerza_enlazada = _valor_entrada(fuerza_entrada, 1.0)
+    if color_enlazado or fuerza_enlazada:
+        print("Aviso: la luz «%s» tiene entradas conectadas; se usan los valores sin conectar" % nombre)
+    color = [c * e for c, e in zip(color, tuple(valor_color)[:3])]
+    energia *= float(valor_fuerza)
+    return color, energia
 
 
 def leer_luces(escena, escala, origen):
@@ -92,8 +170,8 @@ def leer_luces(escena, escala, origen):
         posicion_metros = conversion.a_metros_relativos(posicion, escala, origen)
         cuaternion = [rotacion.x, rotacion.y, rotacion.z, rotacion.w]
         factor = 2.0 ** float(getattr(datos, "exposure", 0.0))
-        energia = float(datos.energy) * factor
-        color = color_luz(datos)
+        color, energia = color_y_energia_luz(datos, objeto.name)
+        energia *= factor
         if datos.type == "SUN":
             luz = conversion.construir_luz(
                 "sol", rotacion=cuaternion, color=color, energia=energia,
@@ -105,9 +183,13 @@ def leer_luces(escena, escala, origen):
                 alto = float(getattr(datos, "size_y", datos.size)) * escala * abs(float(escala_objeto.y))
             else:
                 alto = float(datos.size) * escala * abs(float(escala_objeto.y))
+            normalizada = bool(getattr(datos, "normalize", True))
+            area_fuente = None
+            if not normalizada:
+                area_fuente = float(datos.area(matrix_world=instancia.matrix_world)) * (escala ** 2)
             luz = conversion.construir_luz(
                 "area", posicion=posicion_metros, rotacion=cuaternion, color=color, energia=energia,
-                ancho=ancho, alto=alto,
+                ancho=ancho, alto=alto, normalizada=normalizada, area_fuente=area_fuente,
             )
         elif datos.type == "POINT":
             luz = conversion.construir_luz(
@@ -126,8 +208,71 @@ def leer_luces(escena, escala, origen):
     return [luz for _, luz in encontradas]
 
 
-def exportar_glb(ruta):
-    """GLB bruto: modificadores aplicados, sin cámaras, luces ni animaciones."""
+def preparar_exportacion(escena):
+    """Crea copias estáticas de todo lo que ve el sondeo (instancias incluidas)."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    originales = list(escena.objects)
+    piezas = []
+    fallidos = []
+    for instancia in dg.object_instances:
+        objeto = instancia.object
+        if objeto.type not in capturar.TIPOS_GEOMETRIA:
+            continue
+        if not (instancia.is_instance or instancia.show_self):
+            continue
+        evaluado = None
+        malla = None
+        copia = None
+        try:
+            evaluado = objeto.evaluated_get(dg)
+            malla = evaluado.to_mesh()
+            if malla is None or len(malla.polygons) == 0:
+                continue
+            copia = malla.copy()
+        except Exception:
+            fallidos.append(objeto.name)
+            continue
+        finally:
+            if malla is not None and evaluado is not None:
+                try:
+                    evaluado.to_mesh_clear()
+                except Exception:
+                    pass
+        matriz = instancia.matrix_world.copy()
+        clave = (
+            objeto.name, len(copia.vertices), len(copia.polygons),
+            tuple(round(valor, 5) for fila in matriz for valor in fila),
+        )
+        piezas.append((objeto.type, clave, copia, matriz))
+    # Blender entrega los textos y curvas dos veces: como curva y como la
+    # malla que generan. Se conserva solo la malla.
+    mallas = {clave for tipo, clave, _, _ in piezas if tipo == "MESH"}
+    creados = []
+    for tipo, clave, copia, matriz in piezas:
+        if tipo != "MESH" and clave in mallas:
+            bpy.data.meshes.remove(copia)
+            continue
+        temporal = bpy.data.objects.new("exportar_" + clave[0], copia)
+        temporal.matrix_world = matriz
+        escena.collection.objects.link(temporal)
+        creados.append(temporal)
+    for objeto in originales:
+        objeto.hide_render = True
+    bpy.context.view_layer.update()
+    if fallidos:
+        print(
+            "Aviso: no se pudo exportar la geometría de los objetos: %s"
+            % ", ".join(sorted(set(fallidos))),
+            flush=True,
+        )
+    if not creados:
+        raise nucleo.ErrorCaptura("No hay geometría renderizable que exportar")
+    return creados
+
+
+def exportar_glb(escena, ruta):
+    """GLB bruto: copias estáticas de lo renderizable, sin cámaras, luces ni animaciones."""
+    preparar_exportacion(escena)
     bpy.ops.export_scene.gltf(
         filepath=ruta,
         export_format="GLB",
@@ -174,6 +319,7 @@ def convertir():
         return {
             "simulacion": informe,
             "maximo": parametros["max_posiciones"],
+            "limite_posiciones": parametros.get("limite_posiciones", 2000),
         }
 
     posiciones = nucleo.recorrer(
@@ -191,7 +337,7 @@ def convertir():
     )
     salida = parametros["salida"]
     os.makedirs(salida, exist_ok=True)
-    exportar_glb(os.path.join(salida, GLB_BRUTO))
+    exportar_glb(escena, os.path.join(salida, GLB_BRUTO))
     datos_temporales = {
         "escenario": manifiesto,
         "encuadre": conversion.encuadre_gltf(escala, origen),
@@ -218,10 +364,17 @@ def principal():
                 % nucleo.TOPE_SEGURIDAD
             )
         elif informe["total"] > resultado["maximo"]:
-            print(
-                "Aviso: la conversión se negaría con el límite actual de %d posiciones. Aumenta --distancia, "
-                "limita la zona con --zona o sube --max-posiciones." % resultado["maximo"]
-            )
+            if resultado["maximo"] < resultado["limite_posiciones"]:
+                print(
+                    "Aviso: la conversión se negaría con el límite actual de %d posiciones. Aumenta --distancia, "
+                    "limita la zona con --zona o sube --max-posiciones hasta %d."
+                    % (resultado["maximo"], resultado["limite_posiciones"])
+                )
+            else:
+                print(
+                    "Aviso: la conversión supera el máximo de %d posiciones. Aumenta --distancia o limita la zona "
+                    "con --zona." % resultado["limite_posiciones"]
+                )
     else:
         print("Posiciones convertidas: %d" % resultado["posiciones"])
         print("Luces exportadas: %d" % resultado["luces"])

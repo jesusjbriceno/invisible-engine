@@ -82,6 +82,20 @@ class PruebaLuces(unittest.TestCase):
         self.assertEqual(luz["ancho"], 2)
         self.assertEqual(luz["alto"], 1)
 
+    def test_area_sin_normalizar_escala_la_potencia_por_el_area_de_la_fuente(self):
+        normal = escena.construir_luz("area", energia=100, ancho=2, alto=2, normalizada=True)
+        suelta = escena.construir_luz(
+            "area", energia=100, ancho=2, alto=2, normalizada=False, area_fuente=4,
+        )
+        self.assertTrue(cerca(suelta["intensidad"], 4 * normal["intensidad"]))
+        self.assertTrue(cerca(suelta["intensidad"], 100 / math.pi))
+        disco = escena.construir_luz(
+            "area", energia=100, ancho=2, alto=2, normalizada=False, area_fuente=math.pi,
+        )
+        self.assertTrue(cerca(disco["intensidad"], 25))
+        disco_normalizado = escena.construir_luz("area", energia=100, ancho=2, alto=2, normalizada=True)
+        self.assertTrue(cerca(disco_normalizado["intensidad"] * math.pi * 4, 100))
+
     def test_punto_usa_la_potencia_entre_cuatro_pi(self):
         luz = escena.construir_luz("punto", posicion=(0, 3, 0), color=(1, 1, 1), energia=10)
         self.assertEqual(luz["posicion"], [0, 0, -3])

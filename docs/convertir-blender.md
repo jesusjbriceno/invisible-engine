@@ -34,7 +34,7 @@ npm run convertir -- ruta/al/escenario.blend --simular --distancia 1.5
 | `--altura A` | `1.6` | Altura de la cámara sobre el suelo, en metros. |
 | `--radio R` | `0.35` | Radio del cuerpo que debe pasar entre posiciones, en metros. |
 | `--fov G` | `100` | Campo de visión horizontal en grados. |
-| `--max-posiciones N` | `2000` | Límite de posiciones del recorrido. `capturar` mantiene 200; aquí las posiciones ocupan pocos bytes de JSON. |
+| `--max-posiciones N` | `2000` | Límite de posiciones del recorrido; no puede superar 2000. `capturar` mantiene 200; aquí las posiciones ocupan pocos bytes de JSON. |
 | `--titulo T` | nombre del archivo | Título de la escena. |
 | `--salida RUTA` | `visor/escenarios/local/<título>/` | Carpeta de salida; debe estar vacía o no existir. |
 | `--simular` | desactivado | Detecta posiciones y las cuenta sin exportar ni escribir nada. |
@@ -46,18 +46,18 @@ Blender se localiza por `--blender`, después la variable de entorno `BLENDER`, 
 ## Qué se conserva
 
 - **Posiciones y caminos**: se detectan con el mismo núcleo que `npm run capturar` (cuadrícula cardinal, tolerancia de suelo de 5 cm, paso libre para un cuerpo de radio `--radio` y enlaces dirigidos). Los nodos v2 guardan `xy` en metros relativos al inicio, sin vistas.
-- **Geometría renderizable**: el GLB aplica los modificadores y excluye lo oculto para el render. Los objetos solo visibles en el viewport sí se exportan, como en la captura.
+- **Geometría renderizable**: el GLB aplica los modificadores y excluye lo oculto para el render. Los objetos solo visibles en el viewport sí se exportan, como en la captura. Se incluyen las instancias directas y anidadas de Geometry Nodes, las instancias clásicas por vértices o caras y los objetos de sistemas de partículas que ve el sondeo, con sus materiales; si alguna geometría no se puede exportar se muestra un `Aviso:` con los nombres.
 - **Marco y unidades**: el origen del modelo queda en el suelo del punto inicial y todo se pasa a metros reales respetando `unit_settings.scale_length`. La escena de Blender no se mueve: la escala y el desplazamiento al origen viajan en los datos temporales y se aplican en Node como transformación padre del GLB antes de unir y cuantizar; las luces se convierten numéricamente con la misma matriz. Las luces y los `xy` usan el mismo marco.
 - **Materiales PBR**: Blender exporta al GLB los materiales que entiende glTF (Principled BSDF, factores y texturas accesibles o embebidas).
-- **Luces**: se convierten las luces renderables de tipo sol, área, punto y foco con sus colores lineales e intensidades radiométricas listas para three.js. Las ocultas para el render no se exportan; las ocultas solo en el viewport sí, igual que la geometría. El fondo da el color y la intensidad de `ambiente`, y la exposición de la vista se guarda en `ambiente.exposicion`. Las luces de área van en el JSON porque glTF no las tiene.
+- **Luces**: se convierten las luces renderables de tipo sol, área, punto y foco con sus colores lineales e intensidades radiométricas listas para three.js. Se sigue la salida activa de la luz y su nodo Emission: el color y la fuerza multiplican el color y la energía de la luz. Si una entrada está conectada a una textura, IES u otro nodo, se usa su valor sin conectar y se muestra un `Aviso:` con el nombre de la luz. Las ocultas para el render no se exportan; las ocultas solo en el viewport sí, igual que la geometría. El fondo da el color y la intensidad de `ambiente`, siguiendo la salida activa del mundo y su nodo Background con el mismo criterio de aviso, y la exposición de la vista se guarda en `ambiente.exposicion`. Las luces de área van en el JSON porque glTF no las tiene; con `normalize` desactivado la potencia efectiva es la energía por el área de la forma, y los discos y elipses se representan como rectángulos de igual potencia.
 - **Cámara**: `camara.altura` y `camara.fov` salen de las opciones y la escena.
 
 ## Qué no se conserva
 
 - **Materiales procedurales**: los nodos y mezclas que no son PBR estándar no se traducen a three.js. Hay que hornearlos a texturas o a factores PBR antes de convertir; lo que Blender no pueda exportar a glTF se pierde.
-- **Fondos y luces procedurales**: del mundo solo se toman el color y la intensidad del nodo Background; texturas de entorno o redes procedurales no se exportan.
+- **Fondos y luces procedurales**: del mundo solo se toman el color y la intensidad del nodo Background conectado a la salida activa; si están conectados a texturas o redes procedurales se usan sus valores sin conectar y se avisa. Las texturas de entorno no se exportan.
 - **Diferencias de luz**: el resultado no es una copia exacta de Cycles o EEVEE. No hay rebote indirecto ni iluminación global, las sombras y su calidad dependen del visor, las luces de área no tienen sombras en three.js y la iluminancia percibida cambia con el tone mapping. La gestión de color de Blender (por ejemplo AgX) no se codifica en el archivo; solo se guarda la exposición.
-- **Cámaras, animaciones, partículas y luces glTF**: no se exportan. Las cámaras de la escena solo sirven para calcular el punto inicial; las luces van en `luces` del JSON.
+- **Cámaras, animaciones y luces glTF**: no se exportan. Las cámaras de la escena solo sirven para calcular el punto inicial; las luces van en `luces` del JSON. Los objetos de sistemas de partículas sí se incluyen si el sondeo los ve; los sistemas que no produzcan instancias renderizables no se exportan.
 - **Luces con enlaces, visibilidad por objeto o volumen** y otros detalles propios de Cycles no se recogen.
 
 ## Compresión y optimización
@@ -78,7 +78,7 @@ El GLB bruto se comprime en Node, no en Blender, porque en Windows una directiva
 
 ## Límites y consejos
 
-- **Una sola planta.** Sin escaleras ni rampas; el suelo debe estar a la altura inicial (±5 cm). Escenas abiertas pueden generar cientos de posiciones: usa `--zona`, `--distancia` mayor o `--max-posiciones`.
+- **Una sola planta.** Sin escaleras ni rampas; el suelo debe estar a la altura inicial (±5 cm). Escenas abiertas pueden generar cientos de posiciones: usa `--zona`, `--distancia` mayor o ajusta `--max-posiciones` sin superar el máximo de 2000.
 - **Las puertas cerradas bloquean** y la alineación de la cuadrícula decide qué huecos se cruzan. Prueba con `--simular`.
 - **Texturas accesibles.** Si el `.blend` apunta a texturas externas que no están a su alcance, el GLB saldrá sin ellas.
 - **Modelos grandes tardan.** La exportación de Blender puede llevar decenas de segundos o minutos en escenas con miles de objetos; la compresión en Node es posterior.
