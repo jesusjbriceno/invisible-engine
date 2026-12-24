@@ -337,6 +337,12 @@ test("El recorrido con fotos no descarga three.js ni el módulo 3D", async t => 
   await pagina.goto(origen + "/index.html?escenario=escenarios/sala/escenario.json");
   await estadoEs(pagina, "Entrada · Norte");
   assert.equal(pedidas.some(url => /escena3d\.js/.test(url)), false, pedidas.join("\n"));
+  // El lienzo 3D está en la página, pero ni se ve ni se interpone.
+  assert.equal(await pagina.isVisible("#escena3d"), false);
+  assert.equal(await pagina.evaluate(() => {
+    const caja = document.querySelector(".visor").getBoundingClientRect();
+    return document.elementFromPoint(caja.x + caja.width / 2, caja.y + caja.height / 2).id;
+  }), "base");
   assert.equal(pedidas.some(url => /three/i.test(url)), false, pedidas.join("\n"));
 });
 

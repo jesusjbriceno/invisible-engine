@@ -36,7 +36,7 @@ header{border-top:4px solid var(--yellow);border-bottom:1px solid var(--ink);pad
 .escena{min-width:0}
 .visor{position:relative;overflow:hidden;background:var(--mapa);aspect-ratio:16/9;width:100%;border:1px solid var(--paper);touch-action:none;user-select:none}
 .visor img,.visor canvas{position:absolute;width:100%;height:100%;inset:0}
-.visor canvas{display:block;touch-action:none;user-select:none}
+.visor canvas:not([hidden]){display:block;touch-action:none;user-select:none}
 .escena-3d #metrics,.escena-3d .ajustes label:has(#modo){display:none}
 #pista{color:var(--paper);display:block;margin-top:10px}
 .lado{display:grid;gap:18px;align-content:space-between;min-width:0}
