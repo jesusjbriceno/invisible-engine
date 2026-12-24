@@ -4,6 +4,9 @@ const PREFIJO_CACHE = "invisible-engine-web-" + new URL(self.registration.scope)
 const VERSION = "__VERSION__";
 const ARCHIVOS = __ARCHIVOS__;
 const HUELLAS = __HUELLAS__;
+// Se guardan la primera vez que se piden, no al instalar: solo los necesita quien abre una escena 3D.
+const DIFERIDOS = __DIFERIDOS__;
+const HUELLAS_DIFERIDAS = __HUELLAS_DIFERIDAS__;
 const CACHE = PREFIJO_CACHE + VERSION;
 
 self.addEventListener("install", evento => {
@@ -50,6 +53,17 @@ self.addEventListener("fetch", evento => {
   evento.respondWith((async () => {
     const cache = await caches.open(CACHE);
     const guardada = await cache.match(new URL(relativa, alcance).href);
-    return guardada ?? fetch(solicitud);
+    if (guardada) return guardada;
+    const indice = DIFERIDOS.indexOf(relativa);
+    if (indice < 0) return fetch(solicitud);
+    try {
+      const respuesta = await fetch(new Request(new URL(relativa, alcance).href, {
+        cache: "reload", integrity: HUELLAS_DIFERIDAS[indice], credentials: "same-origin"
+      }));
+      if (respuesta.ok) await cache.put(new URL(relativa, alcance).href, respuesta.clone());
+      return respuesta;
+    } catch {
+      return fetch(solicitud);
+    }
   })());
 });

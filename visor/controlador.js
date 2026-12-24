@@ -1,5 +1,15 @@
 import { imagenDe, resolver, seleccionar } from "./motor.js";
                                                           
+import { resolverV2, seleccionarV2, vistaDe } from "./escena.js";
+                                               
+
+                                                
+const resolverDe = (e                  , desde      , accion        ) =>
+  e.version === 2 ? resolverV2(e, desde, accion) : resolver(e, desde, accion);
+const vistaDeEscenario = (e                  , pose      ) =>
+  e.version === 2 ? vistaDe(e, pose) : imagenDe(e, pose);
+const seleccionarDe = (e                  , desde      , hasta      ) =>
+  e.version === 2 ? seleccionarV2(e, desde, hasta) : seleccionar(e, desde, hasta);
 
 const ACCIONES           = ["girarIzq", "girarDer", "avanzar", "retroceder", "pasoIzq", "pasoDer"];
 
@@ -26,7 +36,7 @@ const ACCIONES           = ["girarIzq", "girarDer", "avanzar", "retroceder", "pa
                                      
                                         
                                                                                    
-                                         
+                                                      
                                                                    
                                                          
                                   
@@ -35,7 +45,7 @@ const ACCIONES           = ["girarIzq", "girarDer", "avanzar", "retroceder", "pa
 
                                                                     
 
-export function crearControlador                      (escenario           , interfaz                    ) {
+export function crearControlador                      (escenario                  , interfaz                    ) {
   let pose       = { ...escenario.inicio };
   let ocupado = true, error = false;
 
@@ -43,12 +53,12 @@ export function crearControlador                      (escenario           , int
   const notificar = () => interfaz.alCambiar(estado());
 
   function destino(accion        )                   {
-    const resultado = resolver(escenario, pose, accion);
+    const resultado = resolverDe(escenario, pose, accion);
     return resultado.tipo === "permitido" ? resultado.destino : undefined;
   }
 
   function planear(hasta      ) {
-    const { destino: vista, intermedia } = seleccionar(escenario, pose, hasta);
+    const { destino: vista, intermedia } = seleccionarDe(escenario, pose, hasta);
     return { vista, intermedia: interfaz.intermedias() ? intermedia : undefined };
   }
 
@@ -70,7 +80,7 @@ export function crearControlador                      (escenario           , int
     /** Muestra la vista inicial. Si falla, el visor queda sin habilitar. */
     async iniciar()                {
       notificar();
-      await interfaz.mostrar(imagenDe(escenario, pose));
+      await interfaz.mostrar(vistaDeEscenario(escenario, pose), pose);
       ocupado = false;
       notificar();
       precargar();
@@ -94,7 +104,7 @@ export function crearControlador                      (escenario           , int
       } catch {
         error = true;
         resultado = "fallida";
-        void interfaz.mostrar(imagenDe(escenario, pose)).catch(() => {});
+        void interfaz.mostrar(vistaDeEscenario(escenario, pose), pose).catch(() => {});
       }
       ocupado = false;
       notificar();

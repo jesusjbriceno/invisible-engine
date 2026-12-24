@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
+import "../visor/idioma-visor.js";
 import { elegirIdioma, INGLES } from "../visor/idioma.js";
 
 const leer = archivo => readFile(new URL("../visor/" + archivo, import.meta.url), "utf8");

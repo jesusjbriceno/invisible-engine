@@ -10,6 +10,7 @@ import { fileURLToPath } from "node:url";
 import { NodeIO, Logger } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { dequantize, getBounds } from "@gltf-transform/functions";
+import { MeshoptDecoder } from "meshoptimizer";
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const COMANDO = path.join(raiz, "scripts", "convertir-blender.mjs");
@@ -243,7 +244,8 @@ test("Prueba real con Blender: convierte a metros, coloca el origen en el suelo 
   const sol = escenario.luces.find(l => l.tipo === "sol");
   assert.ok(sol.direccion[1] < 0, JSON.stringify(sol));
 
-  const io = new NodeIO().setLogger(new Logger(Logger.Verbosity.SILENT)).registerExtensions(ALL_EXTENSIONS);
+  const io = new NodeIO().setLogger(new Logger(Logger.Verbosity.SILENT)).registerExtensions(ALL_EXTENSIONS)
+    .registerDependencies({ "meshopt.decoder": MeshoptDecoder });
   const doc = await io.readBinary(new Uint8Array(readFileSync(path.join(salida, "escena.glb"))));
   const caja = getBounds(doc.getRoot().listScenes()[0]);
   // Suelo de 12 m por 12 m y 1 m de grosor: x,z de -6 a 6 e y de -1 a 0.5 por los cubos.
@@ -287,7 +289,8 @@ async function convertirReal(t, constructor, argumentosExtra = []) {
   const glbRuta = path.join(salida, "escena.glb");
   const glbBytes = readFileSync(glbRuta);
   const glbJson = JSON.parse(glbBytes.subarray(20, 20 + glbBytes.readUInt32LE(12)).toString("utf8"));
-  const io = new NodeIO().setLogger(new Logger(Logger.Verbosity.SILENT)).registerExtensions(ALL_EXTENSIONS);
+  const io = new NodeIO().setLogger(new Logger(Logger.Verbosity.SILENT)).registerExtensions(ALL_EXTENSIONS)
+    .registerDependencies({ "meshopt.decoder": MeshoptDecoder });
   const doc = await io.readBinary(new Uint8Array(glbBytes));
   return { r, salida, escenario, glbJson, doc };
 }

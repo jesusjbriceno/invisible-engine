@@ -256,6 +256,8 @@ async function principal() {
     // Tipos MIME configurados que quizá no tengan archivo todavía (.woff2).
     const configuracion = docker(["exec", principal.nombre, "cat", "/etc/nginx/conf.d/default.conf"]).stdout;
     afirmar(/font\/woff2\s+woff2;/i.test(configuracion), "nginx no declara font/woff2 para .woff2");
+    afirmar(/model\/gltf-binary\s+glb;/i.test(configuracion), "nginx no declara model/gltf-binary para .glb");
+    afirmar(/gzip_types[^;]*model\/gltf-binary/i.test(configuracion), "nginx no comprime los modelos .glb");
     afirmar(/application\/manifest\+json\s+webmanifest;/i.test(configuracion), "nginx no declara application/manifest+json para .webmanifest");
     afirmar(/text\/javascript\s+js;/i.test(configuracion), "nginx no declara text/javascript para .js");
 

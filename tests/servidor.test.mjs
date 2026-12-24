@@ -128,6 +128,19 @@ test("Sirve imágenes externas con su tipo y sin charset", async t => {
   }
 });
 
+test("Sirve modelos 3D con su tipo y sin charset", async t => {
+  const { base, root } = await crearFixture();
+  t.after(() => rm(base, { recursive: true, force: true }));
+  const server = await conServidor(t, root);
+  await writeFile(path.join(root, "escena.glb"), "glTF");
+  const res = await pedir(server, "/escena.glb");
+  assert.equal(res.status, 200);
+  assert.equal(res.headers["content-type"], "model/gltf-binary");
+  assert.equal(res.body, "glTF");
+  assertCabeceras(res.headers);
+  assert.match(res.headers["content-security-policy"], /font-src 'self'/);
+});
+
 test("Sirve fuentes woff2 con su tipo y sin charset", async t => {
   const { base, root } = await crearFixture();
   t.after(() => rm(base, { recursive: true, force: true }));

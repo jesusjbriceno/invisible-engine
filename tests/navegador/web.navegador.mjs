@@ -2,20 +2,21 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
-import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { construirRedireccion } from "../../scripts/construir-redireccion.mjs";
 import { construirWeb } from "../../scripts/construir-web.mjs";
+import { crearGlbV2, escenarioBase } from "./v2-ayuda.mjs";
 
 const BASE = "/invisible-engine/";
 const TIPOS = {
   ".html": "text/html", ".js": "text/javascript", ".css": "text/css",
   ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png",
   ".webmanifest": "application/manifest+json", ".woff2": "font/woff2",
-  ".txt": "text/plain; charset=utf-8"
+  ".txt": "text/plain; charset=utf-8", ".glb": "model/gltf-binary"
 };
 let destino, servidor, navegador, origen, sitioActual, cacheHttp = "public, max-age=3600";
 
@@ -368,4 +369,45 @@ test("Web: la redirección no interrumpe Studio y, al volver, lleva a la direcci
     await vigia.goto(origen + BASE + antigua, { waitUntil: "commit" }).catch(() => {});
     await vigia.waitForURL("https://engine.example.com" + nueva);
   }
+});
+
+test("Web: escena v2 bajo la CSP meta; el código 3D se guarda al pedirlo y no antes", async t => {
+  const base = await mkdtemp(path.join(os.tmpdir(), "web-v2-"));
+  t.after(async () => {
+    sitioActual = destino;
+    await rm(base, { recursive: true, force: true });
+  });
+  const origenCopia = path.join(base, "origen");
+  await cp(fileURLToPath(new URL("../../visor", import.meta.url)), origenCopia, { recursive: true });
+  await mkdir(path.join(origenCopia, "escenarios", "v2"), { recursive: true });
+  await writeFile(path.join(origenCopia, "escenarios", "v2", "escenario.json"), JSON.stringify(escenarioBase()));
+  await writeFile(path.join(origenCopia, "escenarios", "v2", "escena.glb"), await crearGlbV2());
+  const sitio = path.join(base, "sitio");
+  await construirWeb({ origen: origenCopia, destino: sitio });
+  sitioActual = sitio;
+
+  const contexto = await nuevoContexto(t);
+  const { pagina, errores } = await nuevaPagina(t, contexto);
+  await pagina.goto(origen + BASE);
+  await esperarServiceWorker(pagina);
+  await pagina.locator('button[data-key="ArrowUp"]:enabled').waitFor();
+  const codigo3dEnCache = () => pagina.evaluate(async () =>
+    Boolean(await caches.match(new URL("escena3d.js", location.href).href)));
+  assert.equal(await codigo3dEnCache(), false, "la visita con fotos no debe guardar el código 3D");
+  assert.equal(await pagina.evaluate(async () =>
+    Boolean(await caches.match(new URL("escenarios/v2/escena.glb", location.href).href))), false, "ni los modelos");
+
+  await pagina.goto(origen + BASE + "?escenario=escenarios/v2/escenario.json");
+  await pagina.waitForFunction(
+    () => document.getElementById("estado").textContent === "Entrada · Norte" &&
+      document.querySelector("button[data-key]:enabled") !== null);
+  assert.equal(await pagina.getAttribute("#escena3d", "aria-label"), "Vista desde Entrada hacia el norte");
+  await esperar(pagina, async () => await caches.match(new URL("escena3d.js", location.href).href));
+  assert.equal(await codigo3dEnCache(), true);
+  assert.deepEqual(errores, []);
+
+  await contexto.setOffline(true);
+  const disponible = await pagina.evaluate(async () => (await fetch("escena3d.js")).ok);
+  assert.equal(disponible, true, "el código 3D queda disponible sin conexión tras la primera visita");
+  assert.equal(await pagina.evaluate(async () => (await fetch("escenarios/v2/escena.glb")).ok), true, "y el modelo visitado");
 });

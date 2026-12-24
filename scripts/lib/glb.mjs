@@ -1,8 +1,9 @@
 // Compresión del GLB en Node con @gltf-transform.
 //
-// Se usa cuantización (KHR_mesh_quantization), que no necesita decodificador
-// WebAssembly en el navegador, y se unen mallas estáticas por material para
-// reducir llamadas de dibujo. No se usa Draco ni Meshopt.
+// Se usa compresión Meshopt (EXT_meshopt_compression) con cuantización, y se
+// unen mallas estáticas por material para reducir llamadas de dibujo. En el
+// navegador se decodifica con la implementación de referencia en JavaScript,
+// sin WebAssembly ni 'wasm-unsafe-eval'. No se usa Draco.
 
 import { readFileSync, writeFileSync } from "node:fs";
 
@@ -40,10 +41,13 @@ export function aplicarEncuadre(documento, encuadre) {
 export async function comprimirGlb({ entrada, salida, encuadre }) {
   const { Logger, NodeIO } = await import("@gltf-transform/core");
   const { ALL_EXTENSIONS } = await import("@gltf-transform/extensions");
-  const { dedup, flatten, join, prune, quantize } = await import("@gltf-transform/functions");
+  const { dedup, flatten, join, prune, quantize, meshopt } = await import("@gltf-transform/functions");
+  const { MeshoptEncoder, MeshoptDecoder } = await import("meshoptimizer");
+  await MeshoptEncoder.ready;
   const io = new NodeIO()
     .setLogger(new Logger(Logger.Verbosity.SILENT))
-    .registerExtensions(ALL_EXTENSIONS);
+    .registerExtensions(ALL_EXTENSIONS)
+    .registerDependencies({ "meshopt.encoder": MeshoptEncoder, "meshopt.decoder": MeshoptDecoder });
   const documento = await io.readBinary(new Uint8Array(readFileSync(entrada)));
   aplicarEncuadre(documento, encuadre);
   await documento.transform(
@@ -51,7 +55,8 @@ export async function comprimirGlb({ entrada, salida, encuadre }) {
     flatten(),
     join({ keepNamed: false }),
     prune({ keepAttributes: true, keepIndices: true, keepLeaves: false }),
-    quantize()
+    quantize(),
+    meshopt({ encoder: MeshoptEncoder })
   );
   const bytes = await io.writeBinary(documento);
   writeFileSync(salida, bytes);

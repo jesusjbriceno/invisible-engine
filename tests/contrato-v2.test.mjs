@@ -217,22 +217,24 @@ test("documentación v2, guía y menciones en ambos idiomas", () => {
   const contrato = readFileSync(new URL("../docs/contrato-v2.md", import.meta.url), "utf8").toLowerCase();
   for (const termino of [
     "version", "modelo", "camara", "ambiente", "luces", "nodos", "salidas", "xy", "metros",
-    "no abren", "v2", "cuantizaci", "wasm-unsafe-eval", "origen"
+    "cartelas", "el visor abre", "studio todavía no", "v2", "cuantizaci", "meshopt", "wasm-unsafe-eval", "origen"
   ]) {
     assert.ok(contrato.includes(termino), "el contrato v2 debe mencionar " + termino);
   }
   const guia = readFileSync(new URL("../docs/convertir-blender.md", import.meta.url), "utf8").toLowerCase();
-  for (const termino of ["hornear", "procedural", "luces", "escena.glb", "escenario.json", "npm run convertir", "--simular", "no abren", "2000", "disco", "elipse", "normalize"]) {
+  for (const termino of ["hornear", "procedural", "luces", "escena.glb", "escenario.json", "npm run convertir", "--simular", "el visor abre", "studio todavía no", "2000", "disco", "elipse", "normalize"]) {
     assert.ok(guia.includes(termino), "la guía debe mencionar " + termino);
   }
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
   assert.match(readme, /docs\/contrato-v2\.md/);
   assert.match(readme, /docs\/convertir-blender\.md/);
-  assert.match(readme, /no abren escenas v2/i);
+  assert.match(readme, /el visor abre escenas v2/i);
+  assert.match(readme, /studio todavía no abre escenas v2/i);
   const readmeEn = readFileSync(new URL("../README.en.md", import.meta.url), "utf8");
   assert.match(readmeEn, /docs\/contrato-v2\.md/);
   assert.match(readmeEn, /docs\/convertir-blender\.md/);
-  assert.match(readmeEn, /do not open v2 scenes/i);
+  assert.match(readmeEn, /the viewer opens v2 scenes/i);
+  assert.match(readmeEn, /studio does not open v2 scenes/i);
   const cambios = readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8");
   const sinPublicar = cambios.match(/## Sin publicar([\s\S]*?)## /);
   assert.ok(sinPublicar && /convertir/.test(sinPublicar[1]), "el CHANGELOG debe describir la conversión");
@@ -250,4 +252,41 @@ test("NOTICE y READMEs listan todos los ficheros GPL de blender", () => {
       assert.ok(texto.includes("blender/" + archivo), documento + " debe listar blender/" + archivo);
     }
   }
+});
+
+test("acepta cartelas opcionales en v2 con las reglas de v1", () => {
+  const e = completo();
+  e.cartelas = [{
+    vista: { nodo: "p0", rumbo: 0 },
+    rect: [0.1, 0.2, 0.3, 0.4],
+    titulo: "Cartela",
+    texto: "Texto"
+  }];
+  assert.doesNotThrow(() => validarEscenarioV2(e, BASE));
+});
+
+test("rechaza cartelas inválidas en v2", () => {
+  const casos = [
+    ["no array", e => { e.cartelas = {}; }, "Campo cartelas inválido"],
+    ["no objeto", e => { e.cartelas = [null]; }, "Cartela inválida: debe ser un objeto"],
+    ["vista ausente", e => { e.cartelas = [{ rect: [0, 0, 1, 1], titulo: "T", texto: "" }]; }, "Cartela inválida: campo vista"],
+    ["vista con nodo inexistente", e => { e.cartelas = [{ vista: { nodo: "zz", rumbo: 0 }, rect: [0, 0, 1, 1], titulo: "T", texto: "" }]; }, "Cartela inválida: campo vista"],
+    ["rect fuera", e => { e.cartelas = [{ vista: { nodo: "p0", rumbo: 0 }, rect: [0.5, 0, 0.6, 1], titulo: "T", texto: "" }]; }, "Cartela inválida: campo rect"],
+    ["titulo vacío", e => { e.cartelas = [{ vista: { nodo: "p0", rumbo: 0 }, rect: [0, 0, 1, 1], titulo: " ", texto: "" }]; }, "Cartela inválida: campo titulo"],
+    ["texto no texto", e => { e.cartelas = [{ vista: { nodo: "p0", rumbo: 0 }, rect: [0, 0, 1, 1], titulo: "T", texto: 3 }]; }, "Cartela inválida: campo texto"]
+  ];
+  for (const [nombre, crear, mensaje] of casos) {
+    const e = completo();
+    crear(e);
+    errorExacto(() => validarEscenarioV2(e, BASE), mensaje);
+  }
+});
+
+test("el validador v2 del visor y el de scripts/lib son la misma copia", async () => {
+  const script = await import("../scripts/lib/contrato-v2.mjs");
+  const visor = await import("../visor/contrato-v2.js");
+  assert.equal(script.validarEscenarioV2, visor.validarEscenarioV2);
+  assert.equal(script.LIMITE_NODOS, visor.LIMITE_NODOS);
+  assert.equal(script.LIMITE_LUCES, visor.LIMITE_LUCES);
+  assert.equal(script.LIMITE_CARTELAS, visor.LIMITE_CARTELAS);
 });

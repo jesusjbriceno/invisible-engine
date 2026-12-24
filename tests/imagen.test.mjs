@@ -92,7 +92,8 @@ test("nginx: caché, MIME, redirección relativa de Studio, 404 de ocultos, gzip
   assert.match(conf, /location ~ \/\\\. \{\n\s+return 404;\n\s+\}/);
   assert.match(conf, /server_tokens off;/);
   assert.match(conf, /gzip on;/);
-  assert.match(conf, /gzip_types[^;]*application\/manifest\+json[^;]*image\/svg\+xml;/);
+  assert.match(conf, /gzip_types[^;]*application\/manifest\+json[^;]*image\/svg\+xml[^;]*model\/gltf-binary;/);
+  assert.match(conf, /model\/gltf-binary\s+glb;/);
   assert.doesNotMatch(conf, /universo-invisible\.es|invisible-universe\.com/);
   for (const nombre of conf.matchAll(/^\s*server_name\s+([^;]+);/gm)) {
     assert.equal(nombre[1], "_");

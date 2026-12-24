@@ -63,7 +63,7 @@ Opciones:
   --ayuda            Muestra esta ayuda.
 
 El resultado queda en la carpeta de salida como escena.glb y escenario.json.
-El visor y Studio todavía no abren escenas v2.`;
+El visor abre escenas v2; Studio todavía no.`;
 
 export function parsearArgumentos(argv, { existe = esArchivo } = {}) {
   const { opciones, posicional } = analizarArgumentos(argv, { conValor: OPCIONES_CON_VALOR, marcas: MARCAS });
@@ -197,7 +197,7 @@ async function lanzar({ o, blender, destino, comando, comprimir, escribir }) {
       `Conversión completada: ${Object.keys(datos.nodos).length} posiciones, ${datos.luces.length} luces, ` +
       `${resultado.llamadas} llamadas de dibujo, modelo de ${formatoTamano(resultado.bytes)} en ${destino} (${segundos} s)`
     );
-    console.log("El visor y Studio todavía no abren escenas v2.");
+    console.log("El visor abre escenas v2; Studio todavía no.");
     return 0;
   } catch (error) {
     limpiar(destino, [...TEMPORALES, MODELO, ESCENARIO]);

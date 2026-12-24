@@ -3,16 +3,24 @@ import { crearControlador } from "./controlador.js";
 import type { Paso } from "./controlador.js";
 import { iniciarIdioma, t } from "./idioma.js";
 import { imagenDe, preparar, rutaEscenarioPermitida } from "./motor.js";
-import type { Accion, Escenario } from "./motor.js";
+import type { Accion, Escenario, Pose } from "./motor.js";
+import type { EscenarioV2 } from "./escena.js";
+import { validarEscenarioV2 } from "./contrato-v2.js";
+import type { Visor3D } from "./escena3d.js";
+import "./idioma-visor.js";
 
 const $ = (id: string) => document.getElementById(id)!;
 const acciones: Record<string, Accion> = {
   ArrowLeft: "girarIzq", ArrowRight: "girarDer", ArrowUp: "avanzar",
   ArrowDown: "retroceder", q: "pasoIzq", e: "pasoDer"
 };
+const DURACION_3D = 350;
 const headings = ["Norte","Este","Sur","Oeste"];
 const base = $("base") as HTMLImageElement;
 const overlay = $("overlay") as HTMLImageElement;
+const canvas = $("escena3d") as HTMLCanvasElement;
+const contenedor = document.querySelector<HTMLElement>(".visor")!;
+let limpiarEscena: (() => void) | undefined;
 const mode = $("modo") as HTMLSelectElement;
 const duration = $("dur") as HTMLInputElement;
 const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>("button[data-key]"));
@@ -35,7 +43,14 @@ iniciarIdioma($("idioma"), () => {
 // Los que vienen con el visor. Se traducen; en los demás, los textos son de quien los escribió.
 const EJEMPLOS = ["escenarios/sala/escenario.json", "escenarios/galeria/escenario.json"];
 
-async function iniciar(escenario: Escenario, propio = true) {
+async function iniciar(escenario: Escenario | EscenarioV2, propio = true) {
+  limpiarEscena?.();
+  limpiarEscena = undefined;
+  const es3d = escenario.version === 2;
+  document.body.classList.toggle("escena-3d", es3d);
+  base.hidden = es3d;
+  overlay.hidden = true;
+  canvas.hidden = !es3d;
   const texto = (original: string) => propio ? original : t(original);
   function titular() {
     document.title = texto(escenario.titulo) + " · Invisible Engine";
@@ -43,15 +58,51 @@ async function iniciar(escenario: Escenario, propio = true) {
   }
   titular();
   let testing = false;
-  const cache = crearCache(async src => {
+  let sinImagen = false; // El navegador ha retirado WebGL: no se avanza a ciegas.
+  const cache = es3d ? undefined : crearCache(async src => {
     const image = new Image();
     image.src = src;
     await image.decode();
     return image;
   });
+  let visor3d: Visor3D | null | undefined;
+  if (es3d) {
+    // Aquí el movimiento es continuo: 150 ms, pensados para fotos, resultan bruscos.
+    duration.value = String(DURACION_3D);
+    $("ms").textContent = DURACION_3D + " ms";
+    escribir("estado", () => t("Cargando escena 3D…"));
+    $("estado").classList.add("cargando");
+    const modulo = await import("./escena3d.js");
+    visor3d = await modulo.crearVisor3D({
+      escenario: escenario as unknown as EscenarioV2,
+      contenedor,
+      canvas,
+      alProgreso: porcentaje => {
+        const estado = $("estado");
+        const pintar = () => porcentaje === null
+          ? t("Cargando escena 3D…")
+          : t("Cargando escena 3D… {porcentaje}%", { porcentaje });
+        estado.classList.add("cargando");
+        estado.classList.remove("error");
+        estado.textContent = pintar();
+        textos.set("estado", pintar);
+      },
+      alPerderContexto: () => { sinImagen = true; refrescar(); },
+      alRecuperarContexto: () => { sinImagen = false; refrescar(); }
+    });
+    if (!visor3d) return;
+    limpiarEscena = () => {
+      visor3d?.destruir();
+      visor3d = undefined;
+    };
+  }
   const controlador = crearControlador<TouchSample>(escenario, {
-    cargar: src => cache.obtener(src),
-    mostrar: src => {
+    cargar: src => es3d ? Promise.resolve() : cache!.obtener(src),
+    mostrar: (src, pose) => {
+      if (es3d) {
+        visor3d!.irAPose(pose ?? escenario.inicio);
+        return Promise.resolve();
+      }
       for (const imagen of [base,overlay]) for (const anim of imagen.getAnimations()) anim.cancel();
       overlay.hidden = true;
       base.src = src;
@@ -59,12 +110,16 @@ async function iniciar(escenario: Escenario, propio = true) {
     },
     animar,
     alCambiar: refresh,
-    intermedias: () => mode.value === "mid"
+    intermedias: () => es3d ? false : mode.value === "mid"
   });
   const nodos = Object.entries(escenario.nodos);
   const xs = nodos.map(([,n]) => n.xy[0]), ys = nodos.map(([,n]) => n.xy[1]);
   const xmin = Math.min(...xs), xmax = Math.max(...xs), ymin = Math.min(...ys), ymax = Math.max(...ys);
   const escala = Math.min(98 / (xmax-xmin || 1), 92 / (ymax-ymin || 1));
+  const planoCompacto = es3d && nodos.length > 40;
+  const radioNodo = planoCompacto ? Math.max(0.5, Math.min(1.8, escala * 0.2)) : 5;
+  const grosorNodo = planoCompacto ? Math.max(0.15, Math.min(0.9, escala * 0.08)) : 2;
+  const grosorCamino = planoCompacto ? Math.max(0.4, Math.min(0.9, escala * 0.25)) : 3;
   function punto(id: string) {
     const [x,y] = escenario.nodos[id].xy;
     return [80+(x-(xmin+xmax)/2)*escala, 67-(y-(ymin+ymax)/2)*escala];
@@ -80,10 +135,14 @@ async function iniciar(escenario: Escenario, propio = true) {
     for (const vecino of Object.values(n.salidas)) {
       if (id > vecino && Object.values(escenario.nodos[vecino].salidas).includes(id)) continue;
       const [x2,y2] = punto(vecino);
-      svg("paths","line",{x1:x,y1:y,x2,y2,class:"camino"});
+      const linea = svg("paths","line",{x1:x,y1:y,x2,y2,class:"camino"});
+      if (planoCompacto) linea.style.strokeWidth = String(grosorCamino);
     }
-    svg("nodes","circle",{cx:x,cy:y,r:5,class:"nodo"});
-    return svg("nodes","text",{x,y:y+18,"text-anchor":"middle","font-size":10,class:"rotulo"});
+    const circulo = svg("nodes","circle",{cx:x,cy:y,r:radioNodo,class:"nodo"});
+    if (planoCompacto) circulo.style.strokeWidth = String(grosorNodo);
+    const rotulo = svg("nodes","text",{x,y:y+18,"text-anchor":"middle","font-size":10,class:"rotulo"});
+    if (planoCompacto) rotulo.style.display = "none";
+    return rotulo;
   });
   const hotspots = (escenario.cartelas ?? []).map(c => {
     const boton = document.createElement("button");
@@ -109,19 +168,22 @@ async function iniciar(escenario: Escenario, propio = true) {
     const { pose, ocupado: busy, error } = controlador.estado;
     const nodo = escenario.nodos[pose.nodo];
     const medir = $("run") as HTMLButtonElement;
-    medir.disabled = busy || testing || Object.keys(nodo.vistas).length !== 4;
-    medir.title = Object.keys(nodo.vistas).length === 4 ? "" : t("La prueba necesita cuatro vistas");
+    const vistas = es3d ? 0 : Object.keys((nodo as { vistas: Record<string, string> }).vistas).length;
+    medir.disabled = busy || testing || es3d || vistas !== 4;
+    medir.title = !es3d && vistas === 4 ? "" : t("La prueba necesita cuatro vistas");
     const rumbo = headings[pose.rumbo/90];
     const etiqueta = texto(nodo.nombre)+" · "+t(rumbo);
     const estado = $("estado");
     estado.classList.remove("cargando");
-    estado.classList.toggle("error", Boolean(error));
-    estado.textContent = error ? t("{lugar} · Error de carga. Puedes reintentar el paso.", {lugar:etiqueta}) : etiqueta;
+    estado.classList.toggle("error", sinImagen || Boolean(error));
+    estado.textContent = sinImagen ? t("Se ha perdido el contexto de WebGL. Esperando a que se recupere…") : error ? t("{lugar} · Error de carga. Puedes reintentar el paso.", {lugar:etiqueta}) : etiqueta;
     $("pos").textContent = "X "+nodo.xy[0]+" m · Y "+nodo.xy[1]+" m · "+pose.rumbo+"°";
     $("marker").setAttribute("transform","translate("+punto(pose.nodo).join(" ")+") rotate("+pose.rumbo+")");
     $("map").setAttribute("aria-label",etiqueta);
-    base.alt = t("Vista desde {nombre} hacia el {rumbo}", {nombre:texto(nodo.nombre),rumbo:rumbo.toLowerCase()});
-    for (const b of buttons) b.disabled = busy || testing || !controlador.destino(acciones[b.dataset.key!]);
+    const vista = t("Vista desde {nombre} hacia el {rumbo}", {nombre:texto(nodo.nombre),rumbo:rumbo.toLowerCase()});
+    if (es3d) canvas.setAttribute("aria-label", vista);
+    else base.alt = vista;
+    for (const b of buttons) b.disabled = busy || testing || sinImagen || !controlador.destino(acciones[b.dataset.key!]);
     for (const h of hotspots) h.boton.hidden = busy || testing || h.vista.nodo !== pose.nodo || h.vista.rumbo !== pose.rumbo;
     $("pista").hidden = !hotspots.some(h => !h.boton.hidden);
     $("pista").textContent = $("pista").hidden ? "" : t("Toca la obra para leer su cartela.");
@@ -134,7 +196,13 @@ async function iniciar(escenario: Escenario, propio = true) {
     $('toggle').setAttribute('aria-expanded',String(!map.hidden));
     escribir('toggle',()=>t(map.hidden?'Mostrar minimapa':'Ocultar minimapa'));
   };
-  async function animar({ accion, giro, vista, intermedia }: Paso, touchStart?: TouchSample) {
+  async function animar(paso: Paso, touchStart?: TouchSample) {
+    if (es3d) {
+      const total = paso.giro ? Number(duration.value) : DURACION_3D;
+      await visor3d!.animarPaso(paso.desde, paso.hasta, total);
+      return;
+    }
+    const { accion, giro, vista, intermedia } = paso;
     const total = giro ? Number(duration.value) : 150;
     if (intermedia) {
       await pause(total/4);
@@ -162,7 +230,8 @@ async function iniciar(escenario: Escenario, propio = true) {
     outgoing.cancel();
     incoming.cancel();
   }
-  const act = (key: string, touchStart?: TouchSample) => controlador.actuar(acciones[key], touchStart);
+  const act = (key: string, touchStart?: TouchSample) =>
+    sinImagen ? Promise.resolve("ignorada" as const) : controlador.actuar(acciones[key], touchStart);
   for(const button of buttons){
     let down:number|undefined;
     let released:TouchSample|undefined;
@@ -211,7 +280,6 @@ async function iniciar(escenario: Escenario, propio = true) {
   });
   duration.oninput=()=>{$('ms').textContent=duration.value+' ms';};
   mode.onchange = controlador.precargar;
-  const initialSrc = imagenDe(escenario, escenario.inicio);
   await controlador.iniciar();
   const first = {ms:null as number|null, method:'pendiente'};
   function firstView(ms:number, method:string){
@@ -219,16 +287,19 @@ async function iniciar(escenario: Escenario, propio = true) {
     first.method=method;
     escribir('first',()=>t('Primera vista · {ms} ms desde el inicio de navegación ({motivo})',{ms:first.ms!,motivo:method}));
   }
-  if(typeof PerformanceObserver!=='undefined' && PerformanceObserver.supportedEntryTypes.includes('element')){
-    const observer=new PerformanceObserver(list=>{
-      const entry=(list.getEntries() as (PerformanceEntry & {identifier:string,url:string,renderTime:number})[]).find(e=>e.identifier==='vista-inicial' && e.url===initialSrc && e.renderTime>0);
-      if(entry){firstView(entry.renderTime,'pintado de la imagen');observer.disconnect();}
-    });
-    observer.observe({type:'element',buffered:true});
+  if (!es3d) {
+    const initialSrc = imagenDe(escenario as Escenario, escenario.inicio);
+    if(typeof PerformanceObserver!=='undefined' && PerformanceObserver.supportedEntryTypes.includes('element')){
+      const observer=new PerformanceObserver(list=>{
+        const entry=(list.getEntries() as (PerformanceEntry & {identifier:string,url:string,renderTime:number})[]).find(e=>e.identifier==='vista-inicial' && e.url===initialSrc && e.renderTime>0);
+        if(entry){firstView(entry.renderTime,'pintado de la imagen');observer.disconnect();}
+      });
+      observer.observe({type:'element',buffered:true});
+    }
+    base.decode().then(()=>requestAnimationFrame(()=>requestAnimationFrame(cuadro=>{
+      if(first.ms===null)firstView(cuadro,'estimación tras decodificar y dar tiempo a pintar');
+    }))).catch(()=>{});
   }
-  base.decode().then(()=>requestAnimationFrame(()=>requestAnimationFrame(cuadro=>{
-    if(first.ms===null)firstView(cuadro,'estimación tras decodificar y dar tiempo a pintar');
-  }))).catch(()=>{});
   const touches:{ms:number,gestureMs:number,releaseToFrameMs:number,source:string,mode:string,duration:number}[]=[];
   function captureMotion(start?:TouchSample){
     if(start===undefined)return;
@@ -248,14 +319,14 @@ async function iniciar(escenario: Escenario, propio = true) {
   let vuelta=()=>'';
   function sample(lap:number){
     const heapBytes=(performance as Performance & {memory?:{usedJSHeapSize:number}}).memory?.usedJSHeapSize??null;
-    const views=cache.tamano;
+    const views=cache?.tamano ?? 0;
     laps.push({lap,views,heapBytes});
     vuelta=()=>t('Vuelta {n}/20 · {vistas} vistas en caché · {motivo}',{n:lap,vistas:views,
       motivo:heapBytes===null?'heap JS no disponible':t('{mib} MiB de heap JS',{mib:(heapBytes/1048576).toFixed(1)})});
     escribir('memory',vuelta);
   }
   runButton.onclick=async()=>{
-    if(testing || controlador.estado.ocupado)return;
+    if(es3d || !cache || testing || controlador.estado.ocupado)return;
     testing=true;interrupted=false;runButton.disabled=true;mode.disabled=true;duration.disabled=true;
     laps.length=0;
     refresh();
@@ -301,10 +372,23 @@ async function cargar() {
     throw new Error("Escenario fuera del mismo origen");
   }
   const ejemplo = EJEMPLOS.some(e => new URL(e, location.href).href === response.url);
-  await iniciar(preparar(await response.json(), response.url), !ejemplo);
+  const datos: unknown = await response.json();
+  if (esEscenarioV2(datos)) {
+    await iniciar(validarEscenarioV2(datos, response.url) as EscenarioV2, !ejemplo);
+  } else {
+    await iniciar(preparar(datos as Escenario, response.url), !ejemplo);
+  }
+}
+
+function esEscenarioV2(valor: unknown): boolean {
+  return typeof valor === "object" && valor !== null && !Array.isArray(valor) &&
+    (valor as Record<string, unknown>).version === 2;
 }
 
 function mostrarError(error: Error) {
+  limpiarEscena?.();
+  limpiarEscena = undefined;
+  canvas.hidden = true;
   const estado = $("estado");
   estado.classList.remove("cargando");
   estado.classList.add("error");
@@ -313,6 +397,8 @@ function mostrarError(error: Error) {
 
 // Quien recibe un escenario compartido viene a recorrerlo: Studio se ofrece solo en la portada.
 $("studio").hidden = new URLSearchParams(location.search).has("escenario");
+// Si el navegador guarda la página para volver con «Atrás», la escena debe seguir viva.
+window.addEventListener("pagehide", evento => { if (!evento.persisted) limpiarEscena?.(); });
 
 if (new URLSearchParams(location.search).has("abrir")) {
   const archivo = $("archivo") as HTMLInputElement;
@@ -323,12 +409,23 @@ if (new URLSearchParams(location.search).has("abrir")) {
     const fichero = archivo.files?.[0];
     if (!fichero) return;
     try {
-      const escenario = preparar(JSON.parse(await fichero.text()), location.href);
-      const inicial = new Image();
-      inicial.src = imagenDe(escenario, escenario.inicio);
-      await inicial.decode();
-      $("selector").hidden = true;
-      await iniciar(escenario);
+      const datos: unknown = JSON.parse(await fichero.text());
+      if (esEscenarioV2(datos)) {
+        const { modelo } = datos as { modelo?: unknown };
+        const escena = validarEscenarioV2(datos, location.href) as EscenarioV2;
+        if (!/^https?:/i.test(String(modelo))) {
+          throw new Error("Una escena 3D no se puede abrir solo con el JSON: necesita también su modelo.");
+        }
+        await iniciar(escena);
+        $("selector").hidden = true;
+      } else {
+        const escenario = preparar(datos as Escenario, location.href);
+        const inicial = new Image();
+        inicial.src = imagenDe(escenario, escenario.inicio);
+        await inicial.decode();
+        $("selector").hidden = true;
+        await iniciar(escenario);
+      }
     } catch (error) {
       mostrarError(error as Error);
     }
