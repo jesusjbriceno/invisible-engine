@@ -89,8 +89,8 @@ test("la web publica el modelo GLB y el service worker no precarga el código 3D
   const diferidos = JSON.parse(/const DIFERIDOS = (\[.*?\]);/.exec(sw)[1]);
   assert.ok(!archivos.includes("escena3d.js"), JSON.stringify(archivos));
   assert.ok(archivos.includes("visor.js"));
-  assert.deepEqual(diferidos, ["escena3d.js"]);
+  assert.deepEqual(diferidos, ["escena3d.js", "escenarios/v2/escena.glb"]);
   const huellasDiferidas = JSON.parse(/const HUELLAS_DIFERIDAS = (\[.*?\]);/.exec(sw)[1]);
-  assert.equal(huellasDiferidas.length, 1);
+  assert.equal(huellasDiferidas.length, 2);
   assert.match(sw, /integrity: HUELLAS_DIFERIDAS\[indice\]/);
 });

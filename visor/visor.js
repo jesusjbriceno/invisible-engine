@@ -58,6 +58,7 @@ async function iniciar(escenario                         , propio = true) {
   }
   titular();
   let testing = false;
+  let sinImagen = false; // El navegador ha retirado WebGL: no se avanza a ciegas.
   const cache = es3d ? undefined : crearCache(async src => {
     const image = new Image();
     image.src = src;
@@ -86,18 +87,8 @@ async function iniciar(escenario                         , propio = true) {
         estado.textContent = pintar();
         textos.set("estado", pintar);
       },
-      alPerderContexto: () => {
-        const estado = $("estado");
-        const pintar = () => t("Se ha perdido el contexto de WebGL. Esperando a que se recupere…");
-        estado.classList.remove("cargando");
-        estado.classList.add("error");
-        estado.textContent = pintar();
-        textos.set("estado", pintar);
-      },
-      alRecuperarContexto: () => {
-        textos.delete("estado");
-        refresh();
-      }
+      alPerderContexto: () => { sinImagen = true; refrescar(); },
+      alRecuperarContexto: () => { sinImagen = false; refrescar(); }
     });
     if (!visor3d) return;
     limpiarEscena = () => {
@@ -125,7 +116,7 @@ async function iniciar(escenario                         , propio = true) {
   const xs = nodos.map(([,n]) => n.xy[0]), ys = nodos.map(([,n]) => n.xy[1]);
   const xmin = Math.min(...xs), xmax = Math.max(...xs), ymin = Math.min(...ys), ymax = Math.max(...ys);
   const escala = Math.min(98 / (xmax-xmin || 1), 92 / (ymax-ymin || 1));
-  const planoCompacto = nodos.length > 40;
+  const planoCompacto = es3d && nodos.length > 40;
   const radioNodo = planoCompacto ? Math.max(0.5, Math.min(1.8, escala * 0.2)) : 5;
   const grosorNodo = planoCompacto ? Math.max(0.15, Math.min(0.9, escala * 0.08)) : 2;
   const grosorCamino = planoCompacto ? Math.max(0.4, Math.min(0.9, escala * 0.25)) : 3;
@@ -184,15 +175,15 @@ async function iniciar(escenario                         , propio = true) {
     const etiqueta = texto(nodo.nombre)+" · "+t(rumbo);
     const estado = $("estado");
     estado.classList.remove("cargando");
-    estado.classList.toggle("error", Boolean(error));
-    estado.textContent = error ? t("{lugar} · Error de carga. Puedes reintentar el paso.", {lugar:etiqueta}) : etiqueta;
+    estado.classList.toggle("error", sinImagen || Boolean(error));
+    estado.textContent = sinImagen ? t("Se ha perdido el contexto de WebGL. Esperando a que se recupere…") : error ? t("{lugar} · Error de carga. Puedes reintentar el paso.", {lugar:etiqueta}) : etiqueta;
     $("pos").textContent = "X "+nodo.xy[0]+" m · Y "+nodo.xy[1]+" m · "+pose.rumbo+"°";
     $("marker").setAttribute("transform","translate("+punto(pose.nodo).join(" ")+") rotate("+pose.rumbo+")");
     $("map").setAttribute("aria-label",etiqueta);
     const vista = t("Vista desde {nombre} hacia el {rumbo}", {nombre:texto(nodo.nombre),rumbo:rumbo.toLowerCase()});
     if (es3d) canvas.setAttribute("aria-label", vista);
     else base.alt = vista;
-    for (const b of buttons) b.disabled = busy || testing || !controlador.destino(acciones[b.dataset.key ]);
+    for (const b of buttons) b.disabled = busy || testing || sinImagen || !controlador.destino(acciones[b.dataset.key ]);
     for (const h of hotspots) h.boton.hidden = busy || testing || h.vista.nodo !== pose.nodo || h.vista.rumbo !== pose.rumbo;
     $("pista").hidden = !hotspots.some(h => !h.boton.hidden);
     $("pista").textContent = $("pista").hidden ? "" : t("Toca la obra para leer su cartela.");
@@ -239,7 +230,8 @@ async function iniciar(escenario                         , propio = true) {
     outgoing.cancel();
     incoming.cancel();
   }
-  const act = (key        , touchStart              ) => controlador.actuar(acciones[key], touchStart);
+  const act = (key        , touchStart              ) =>
+    sinImagen ? Promise.resolve("ignorada"         ) : controlador.actuar(acciones[key], touchStart);
   for(const button of buttons){
     let down                 ;
     let released                      ;

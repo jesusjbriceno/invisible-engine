@@ -15,9 +15,9 @@ import { cspDeHtml } from "../servir-visor.mjs";
 
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EXTENSIONES = new Set([".html", ".js", ".css", ".json", ".svg", ".woff2", ".txt", ".glb"]);
-// Código 3D que solo necesita quien abre una escena v2: se guarda en la
-// caché la primera vez que se pide, no al instalar el service worker.
-const DIFERIDOS = new Set(["escena3d.js"]);
+// Código y modelos 3D: solo los necesita quien abre una escena v2, así que se
+// guardan en la caché la primera vez que se piden, no al instalar.
+const esDiferido = archivo => archivo === "escena3d.js" || archivo.endsWith(".glb");
 // Capturas y pruebas del equipo: nunca se publican.
 const PRIVADAS = new Set([path.join("escenarios", "local")]);
 // Orígenes de la PWA y su ruta dentro de la web publicada.
@@ -90,8 +90,8 @@ async function generarServiceWorker({ pwa, destino }) {
     huella.update(contenido);
     huellasPorArchivo.set(archivo, "sha256-" + createHash("sha256").update(contenido).digest("base64"));
   }
-  const precargados = archivos.filter(archivo => !DIFERIDOS.has(archivo));
-  const diferidos = archivos.filter(archivo => DIFERIDOS.has(archivo));
+  const precargados = archivos.filter(archivo => !esDiferido(archivo));
+  const diferidos = archivos.filter(esDiferido);
   const huellas = precargados.map(archivo => huellasPorArchivo.get(archivo));
   const huellasDiferidas = diferidos.map(archivo => huellasPorArchivo.get(archivo));
   const version = huella.digest("hex");

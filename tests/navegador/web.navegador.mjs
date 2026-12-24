@@ -394,6 +394,8 @@ test("Web: escena v2 bajo la CSP meta; el código 3D se guarda al pedirlo y no a
   const codigo3dEnCache = () => pagina.evaluate(async () =>
     Boolean(await caches.match(new URL("escena3d.js", location.href).href)));
   assert.equal(await codigo3dEnCache(), false, "la visita con fotos no debe guardar el código 3D");
+  assert.equal(await pagina.evaluate(async () =>
+    Boolean(await caches.match(new URL("escenarios/v2/escena.glb", location.href).href))), false, "ni los modelos");
 
   await pagina.goto(origen + BASE + "?escenario=escenarios/v2/escenario.json");
   await pagina.waitForFunction(
@@ -407,4 +409,5 @@ test("Web: escena v2 bajo la CSP meta; el código 3D se guarda al pedirlo y no a
   await contexto.setOffline(true);
   const disponible = await pagina.evaluate(async () => (await fetch("escena3d.js")).ok);
   assert.equal(disponible, true, "el código 3D queda disponible sin conexión tras la primera visita");
+  assert.equal(await pagina.evaluate(async () => (await fetch("escenarios/v2/escena.glb")).ok), true, "y el modelo visitado");
 });

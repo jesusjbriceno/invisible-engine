@@ -296,6 +296,11 @@ test("Pérdida y recuperación del contexto WebGL", async t => {
   });
   if (extension === false) return t.skip("WEBGL_lose_context no está disponible");
   await pagina.waitForFunction(() => document.getElementById("estado").textContent.includes("contexto de WebGL"));
+  // Sin imagen no se avanza a ciegas ni se pierde el aviso.
+  assert.deepEqual(await activos(pagina), []);
+  await pagina.keyboard.press("ArrowUp");
+  await pagina.waitForTimeout(600);
+  assert.match(await pagina.textContent("#estado"), /contexto de WebGL/);
   await pagina.evaluate(() => window.__extPerdida.restoreContext());
   await pagina.waitForFunction(() => document.getElementById("estado").textContent === "Entrada · Norte");
   await pagina.waitForTimeout(500);

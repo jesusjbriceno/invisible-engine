@@ -468,3 +468,17 @@ test("Un escenario propio se muestra como se escribió, aunque use las mismas pa
   await estadoEs(pagina, "Entrada · North");
   assert.equal(await pagina.textContent("h1"), "Recorrido por la sala");
 });
+
+test("Un recorrido con fotos de muchas posiciones conserva los nombres en el plano", async t => {
+  const { pagina } = await abrir(t);
+  const nodos = {};
+  for (let i = 0; i < 45; i++) {
+    nodos["n" + i] = { nombre: "Lugar " + i, xy: [i % 9, Math.floor(i / 9)], vistas: { 0: PIXEL, 90: PIXEL, 180: PIXEL, 270: PIXEL }, salidas: {} };
+  }
+  await pagina.goto(origen + "/index.html?abrir");
+  await pagina.locator("#archivo").setInputFiles({ name: "a.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ version: 1, titulo: "Grande", inicio: { nodo: "n0", rumbo: 0 }, nodos })) });
+  await pagina.waitForFunction(() => document.getElementById("estado").textContent === "Lugar 0 · Norte");
+  assert.equal(await pagina.locator("#nodes text").count(), 45);
+  assert.equal(await pagina.evaluate(() => [...document.querySelectorAll("#nodes text")].every(r => getComputedStyle(r).display !== "none")), true);
+});
