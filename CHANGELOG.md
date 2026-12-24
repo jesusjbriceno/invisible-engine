@@ -2,6 +2,8 @@
 
 ## Sin publicar
 
+## 0.5.1 - 2026-12-23
+
 - Los dos escenarios de ejemplo se ven enteros en inglés: título, lugares y cartela. Los escenarios propios se siguen mostrando como se escribieron.
 - En Studio, el botón de idioma pasa a la derecha, separado de las acciones del proyecto. A su lado, «Ir al visor» lleva de vuelta al visor. En móvil, los dos cierran el menú Proyecto, tras una línea. En pantallas intermedias, los botones ya no se parten en varias filas ni la pestaña Pendientes toca el borde.
 
