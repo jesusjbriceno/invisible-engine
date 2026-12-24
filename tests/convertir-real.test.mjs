@@ -460,6 +460,11 @@ import bpy, math, sys
 bpy.ops.wm.read_factory_settings(use_empty=True)
 escena = bpy.context.scene
 bpy.ops.mesh.primitive_plane_add(size=20, location=(0, 0, 0))
+# El material del objeto sustituye al de la malla.
+suelo = bpy.context.object
+suelo.data.materials.append(bpy.data.materials.new("de_malla"))
+suelo.material_slots[0].link = "OBJECT"
+suelo.material_slots[0].material = bpy.data.materials.new("de_objeto")
 # Cubo girado 45 grados bajo un padre con escala desigual, normal y en espejo.
 for y, escala in ((3, 3), (-3, -3)):
     padre = bpy.data.objects.new("padre", None)
@@ -477,9 +482,11 @@ escena.camera = camara
 bpy.ops.wm.save_as_mainfile(filepath=sys.argv[sys.argv.index("--") + 1])
 `;
 
-test("Prueba real con Blender: conserva piezas inclinadas por un padre de escala desigual", async t => {
+test("Prueba real con Blender: conserva piezas inclinadas por un padre de escala desigual y materiales de objeto", async t => {
   const resultado = await convertirReal(t, CONSTRUCTOR_SESGO, ["--inicio", "0,0", "--zona", "0,0,0,0"]);
   if (!resultado) return;
+  const materiales = (resultado.glbJson.materials ?? []).map(m => m.name);
+  assert.ok(materiales.includes("de_objeto") && !materiales.includes("de_malla"), "materiales: " + materiales);
   const triangulos = await triangulosMundo(resultado.doc);
   for (const z of [-3, 3]) {
     // Cara superior: un rombo de 4,24 por 1,41 m que mira hacia arriba.

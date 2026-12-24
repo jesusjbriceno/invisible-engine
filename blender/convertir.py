@@ -230,6 +230,9 @@ def preparar_exportacion(escena):
             if malla is None or len(malla.polygons) == 0:
                 continue
             copia = malla.copy()
+            for indice, ranura in enumerate(evaluado.material_slots):
+                if ranura.link == "OBJECT" and indice < len(copia.materials):
+                    copia.materials[indice] = ranura.material.original if ranura.material else None
         except Exception:
             fallidos.append(objeto.name)
             continue
